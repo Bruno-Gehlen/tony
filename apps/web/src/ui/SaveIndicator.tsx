@@ -8,16 +8,20 @@ interface Props {
   onRetry(): void;
 }
 
-/** "Salvando…" / "Salvo" / "Não salvo · Tentar de novo" (com a mensagem da API no `title`). */
+/** "Salvando…" / "Salvo" / "Não salvo · Tentar de novo" (com a mensagem da API no `title` e, fora erro de rede, visível). */
 export function SaveIndicator({ status, error, onRetry }: Props) {
   return (
     <span aria-live="polite" className={styles.saveIndicator}>
       {(status === 'pending' || status === 'saving') && <span>Salvando…</span>}
       {status === 'saved' && <span>Salvo</span>}
       {status === 'error' && (
-        <button type="button" className={styles.saveRetry} title={error?.message} onClick={onRetry}>
-          Não salvo · Tentar de novo
-        </button>
+        <>
+          {/* Sem rede, o botão já diz tudo; os demais erros mostram a mensagem (o title não aparece no toque). */}
+          {error && error.status !== 0 && <span className={styles.saveError}>{error.message}</span>}
+          <button type="button" className={styles.saveRetry} title={error?.message} onClick={onRetry}>
+            Não salvo · Tentar de novo
+          </button>
+        </>
       )}
     </span>
   );

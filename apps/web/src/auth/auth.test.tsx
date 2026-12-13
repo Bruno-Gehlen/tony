@@ -31,6 +31,30 @@ async function fillLogin(email = 'lider@demo.local', password = 'segredo-123') {
 }
 
 describe('sessão e rotas por papel', () => {
+  it('401 numa chamada fora de /api/auth leva a /entrar?voltar=', async () => {
+    // A sessão cai depois da primeira conferência.
+    let meCalls = 0;
+    server.use(
+      http.get('/api/auth/me', () =>
+        ++meCalls === 1
+          ? HttpResponse.json({ user: adminUser })
+          : HttpResponse.json({ error: { code: 'unauthenticated', message: 'Entre para continuar.' } }, { status: 401 }),
+      ),
+      http.get('/api/projects', () =>
+        HttpResponse.json({ error: { code: 'unauthenticated', message: 'Entre para continuar.' } }, { status: 401 }),
+      ),
+    );
+    renderWithProviders(<App />, { route: '/admin/projetos', user: adminUser });
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/entrar?voltar=%2Fadmin%2Fprojetos');
+  });
+
+  it('rota inexistente mostra "Página não encontrada." com link para o início', async () => {
+    renderWithProviders(<App />, { route: '/nao-existe' });
+    expect(await screen.findByText('Página não encontrada.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar ao início' })).toHaveAttribute('href', '/');
+  });
+
   it('sem sessão, /admin/projetos vai para /entrar?voltar=%2Fadmin%2Fprojetos', async () => {
     server.use(unauthenticated());
     renderWithProviders(<App />, { route: '/admin/projetos' });

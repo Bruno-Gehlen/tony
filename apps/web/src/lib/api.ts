@@ -24,6 +24,13 @@ export interface ApiInit {
 
 const NETWORK_MESSAGE = 'Sem conexão. Verifique a internet e tente de novo.';
 
+let onUnauthorized: (() => void) | null = null;
+
+/** Chamado num 401 fora de `/api/auth/*`: a sessão caiu (ver `createQueryClient`). */
+export function setUnauthorizedHandler(fn: (() => void) | null): void {
+  onUnauthorized = fn;
+}
+
 /** O caminho já começa com `/api`. Mutações levam `X-Requested-With: tony`. */
 export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   const method = init.method ?? 'GET';
@@ -56,6 +63,7 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   }
 
   if (!res.ok) {
+    if (res.status === 401 && !path.startsWith('/api/auth/')) onUnauthorized?.();
     const err = (json as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | undefined)
       ?.error;
     throw new ApiError(res.status, err?.code ?? 'error', err?.message ?? `Erro ${res.status}.`, err?.fields, json);
