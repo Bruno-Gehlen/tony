@@ -50,6 +50,22 @@ describe('StageFunnel', () => {
     expect(screen.queryByText('CT-01 · Cabine de triagem')).toBeNull();
   });
 
+  it('valor fica logo após a barra e etapa vazia não desenha barra', () => {
+    const { container } = render(
+      <StageFunnel
+        stages={[...overviewFixture.stageFunnel, { label: 'Projeto', count: 0, itemIds: [] }]}
+        items={overviewFixture.items}
+      />,
+    );
+    const rows = container.querySelectorAll('button');
+    const track = rows[0]!.querySelector('span:nth-child(2)')!;
+    expect(track.children[0]!.className).toMatch(/funnelBar/);
+    expect(track.children[1]!.textContent).toBe('1');
+    const empty = rows[1]!.querySelector('span:nth-child(2)')!;
+    expect(empty.children).toHaveLength(1);
+    expect(empty.textContent).toBe('0');
+  });
+
   it('o title da barra repete a lista e etapas vazias não quebram', () => {
     render(
       <StageFunnel
@@ -77,6 +93,24 @@ describe('FieldSchedule', () => {
     expect(screen.getByText('término 25/01')).toBeInTheDocument();
     expect(screen.getByText('+5 d')).toBeInTheDocument();
     expect(screen.getByText('Hoje')).toBeInTheDocument();
+  });
+
+  it('mostra as datas da linha como texto visível e no aria-label', () => {
+    render(view([row]));
+    expect(screen.getByText('Planejado 23/12–20/01 · Executado desde 28/12')).toBeInTheDocument();
+    expect(screen.getByRole('img')).toHaveAccessibleName(/Planejado 23\/12–20\/01 · Executado desde 28\/12/);
+  });
+
+  it('omite da linha de datas as partes com data nula', () => {
+    render(view([{ ...row, actualStart: null }]));
+    expect(screen.getByText('Planejado 23/12–20/01')).toBeInTheDocument();
+  });
+
+  it('rótulos do eixo são HTML (legíveis no celular), com Hoje à parte', () => {
+    const { container } = render(view([row]));
+    const today = screen.getByText('Hoje');
+    expect(today.tagName).toBe('SPAN');
+    expect(container.querySelector('svg text')).toBeNull();
   });
 
   it('previsão dentro do prazo não desenha o trecho além do prazo', () => {

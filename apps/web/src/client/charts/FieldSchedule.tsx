@@ -18,6 +18,16 @@ interface Band {
   label: string;
 }
 
+const dm = (d: IsoDate) => formatBR(d).slice(0, 5);
+
+/** Datas da linha em texto, sem depender do mouse; partes com data nula são omitidas. */
+function datesText(r: Row): string {
+  const parts: string[] = [];
+  if (r.plannedStart && r.plannedEnd) parts.push(`Planejado ${dm(r.plannedStart)}–${dm(r.plannedEnd)}`);
+  if (r.actualStart) parts.push(`Executado desde ${dm(r.actualStart)}`);
+  return parts.join(' · ');
+}
+
 const min = (a: IsoDate, b: IsoDate) => (a < b ? a : b);
 
 function bandsOf(r: Row, today: IsoDate): Band[] {
@@ -46,6 +56,7 @@ export function FieldSchedule({ zones, schedule, today = todayInSaoPaulo() }: { 
   const end = dates.reduce((a, b) => (b > a ? b : a));
   const x = timeScale(start, end, [0, W]);
   const f = (n: number) => n.toFixed(1);
+  const pct = (n: number) => f((n / W) * 100);
   const todayVisible = today >= start && today <= end;
   const ticks = monthTicks(start, end);
 
@@ -57,13 +68,15 @@ export function FieldSchedule({ zones, schedule, today = todayInSaoPaulo() }: { 
         <span><i className={styles.lkForecast} />Previsão</span>
         <span><i className={styles.lkOver} />Além do prazo</span>
       </div>
-      <div className={styles.fsAxis}>
-        <svg viewBox={`0 0 ${W} 22`} width="100%" aria-hidden="true">
+      <div className={styles.fsAxis} aria-hidden="true">
+        <div className={styles.fsAxisTrack}>
           {ticks.map((t) => (
-            <text key={t.date} x={f(x(t.date))} y={14} fontSize={11} fill="var(--muted)">{t.label}</text>
+            <span key={t.date} className={styles.fsTick} style={{ left: `${pct(x(t.date))}%` }}>{t.label}</span>
           ))}
-          {todayVisible && <text x={f(x(today))} y={21} textAnchor="middle" fontSize={11} fill="var(--text)">Hoje</text>}
-        </svg>
+          {todayVisible && (
+            <span className={styles.fsToday} style={{ left: `${pct(x(today))}%` }}>Hoje</span>
+          )}
+        </div>
       </div>
       <ul className={styles.fsRows}>
         {rows.map((r) => {
@@ -71,8 +84,11 @@ export function FieldSchedule({ zones, schedule, today = todayInSaoPaulo() }: { 
           const bands = bandsOf(r, today);
           return (
             <li key={r.zoneId} className={styles.fsRow}>
-              <span className={styles.fsZone}>{`${z.code} · ${z.name}`}</span>
-              <svg viewBox={`0 0 ${W} 28`} width="100%" role="img" aria-label={`Cronograma de ${z.code} · ${z.name}: ${bands.map((b) => b.label).join(', ') || 'sem datas'}`}>
+              <span className={styles.fsZone}>
+                {`${z.code} · ${z.name}`}
+                <small className={styles.fsDates}>{datesText(r) || '—'}</small>
+              </span>
+              <svg viewBox={`0 0 ${W} 28`} width="100%" role="img" aria-label={`Cronograma de ${z.code} · ${z.name}: ${datesText(r) || 'sem datas'}`}>
                 {ticks.map((t) => (
                   <line key={t.date} x1={f(x(t.date))} x2={f(x(t.date))} y1={0} y2={28} stroke="var(--line)" />
                 ))}

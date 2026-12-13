@@ -34,12 +34,14 @@ export function StageFunnel({ stages, items }: { stages: Stage[]; items: Item[] 
             >
               <span className={styles.funnelLabel}>{s.label}</span>
               <span className={styles.funnelTrack}>
-                <span
-                  className={styles.funnelBar}
-                  style={{ width: `${(s.count / max) * 100}%`, background: STAGE_COLORS[Math.min(i, STAGE_COLORS.length - 1)] }}
-                />
+                {s.count > 0 && (
+                  <span
+                    className={styles.funnelBar}
+                    style={{ width: `${(s.count / max) * 85}%`, background: STAGE_COLORS[Math.min(i, STAGE_COLORS.length - 1)] }}
+                  />
+                )}
+                <span className={styles.funnelValue} aria-label={`${s.count} ${s.count === 1 ? 'equipamento' : 'equipamentos'}`}>{s.count}</span>
               </span>
-              <span className={styles.funnelValue} aria-label={`${s.count} ${s.count === 1 ? 'equipamento' : 'equipamentos'}`}>{s.count}</span>
             </button>
             {expanded && (
               <ul id={listId} className={styles.funnelItems}>

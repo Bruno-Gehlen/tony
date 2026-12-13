@@ -121,24 +121,27 @@
 .gaugeFill { height: 100%; background: var(--lime); border-radius: 4px; }
 .gaugePlan { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: var(--text); }
 .zoneSub { font-size: 12.5px; color: var(--muted); }
-.funnelRow { display: grid; grid-template-columns: 9.5em 1fr 2em; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.funnelRow { display: grid; grid-template-columns: 9.5em 1fr; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .funnelRow:hover { background: var(--line); }
 .funnelRow:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
-.funnelTrack { display: flex; align-items: center; height: 24px; }
+.funnelTrack { display: flex; align-items: center; gap: 8px; height: 24px; }
 .funnelBar { display: block; height: 24px; min-width: 4px; border-radius: 0 4px 4px 0; }
-.funnelValue { font-variant-numeric: tabular-nums; font-weight: 650; }
+.funnelValue { flex: none; font-variant-numeric: tabular-nums; font-weight: 650; }
 .funnelItems { margin: 0 0 8px; padding: 8px 12px 8px 28px; font-size: 13.5px; background: var(--card); border-left: 2px solid var(--line2); }
 .fieldSchedule .legendInline { margin-bottom: 8px; flex-wrap: wrap; }
 .lkPlanned { background: var(--lime); opacity: 0.16; }
 .lkForecast { background: var(--lime); opacity: 0.45; }
 .lkOver { background: #fbb315; }
 .fsAxis, .fsRow { display: grid; grid-template-columns: 11em 1fr 15em; gap: 10px; align-items: center; }
-.fsAxis svg { grid-column: 2; }
+.fsAxisTrack { grid-column: 2; position: relative; height: 38px; font-size: 12.5px; color: var(--muted); }
+.fsTick { position: absolute; top: 0; white-space: nowrap; }
+.fsToday { position: absolute; top: 20px; transform: translateX(-50%); white-space: nowrap; color: var(--text); font-weight: 600; }
+.fsDates { display: block; color: var(--muted); font-size: 12px; }
 .fsRow { padding: 4px 0; border-top: 1px solid var(--line); }
 .fsInfo { display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: var(--muted); }
 .fsInfo [data-situation] { color: var(--text); }
 @media (max-width: 960px) {
   .gridThree { grid-template-columns: 1fr; }
   .fsAxis, .fsRow { grid-template-columns: 1fr; }
-  .fsAxis svg { grid-column: 1; }
+  .fsAxisTrack { grid-column: 1; }
 }
