@@ -1,3 +1,4 @@
+import styles from './ui.module.css';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 export interface ToastInput {
@@ -38,9 +39,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <Ctx.Provider value={value}>
       {children}
-      <div aria-live="polite" role="status">
+      <div aria-live="polite" role="status" className={styles.toastHost}>
         {active && (
-          <div data-tone={active.tone ?? 'ok'}>
+          <div className={styles.toast} data-tone={active.tone ?? 'ok'}>
             <span>{active.text}</span>
             {active.action && (
               <button
