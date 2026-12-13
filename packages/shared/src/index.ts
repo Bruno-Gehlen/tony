@@ -6,3 +6,4 @@ export * from './api/auth.js';
 export * from './api/admin.js';
 export * from './api/structure.js';
 export * from './api/editing.js';
+export * from './api/overview.js';

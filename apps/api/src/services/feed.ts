@@ -1,7 +1,7 @@
-import { formatBR, type SessionUser } from '@tony/shared';
-import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
+import { formatBR, type FeedItem, type SessionUser } from '@tony/shared';
+import { and, asc, desc, eq, gte, inArray, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { changeEvents, feedEntries } from '../db/schema.js';
+import { changeEvents, feedEntries, items, users } from '../db/schema.js';
 import type { DbOrTx } from './project-data.js';
 
 export const FEED_WINDOW_MS = 30 * 60_000;
@@ -149,4 +149,39 @@ export async function upsertFeed(
       .values({ projectId, itemId, userId: user.id, startedAt: now, endedAt: now, summary, clientNote, eventIds });
   }
   return true;
+}
+
+/** Entradas do feed do projeto, da mais nova para a mais antiga; `before` filtra por `ended_at` anterior. */
+export async function listFeed(
+  db: DbOrTx,
+  projectId: string,
+  opts: { before?: Date; limit: number },
+): Promise<{ feed: FeedItem[]; nextBefore: string | null }> {
+  const rows = await db
+    .select({ f: feedEntries, itemName: items.name, itemTag: items.tag, userName: users.name })
+    .from(feedEntries)
+    .innerJoin(items, eq(items.id, feedEntries.itemId))
+    .innerJoin(users, eq(users.id, feedEntries.userId))
+    .where(
+      opts.before
+        ? and(eq(feedEntries.projectId, projectId), lt(feedEntries.endedAt, opts.before))
+        : eq(feedEntries.projectId, projectId),
+    )
+    .orderBy(desc(feedEntries.endedAt), desc(feedEntries.id))
+    .limit(opts.limit + 1);
+  const page = rows.slice(0, opts.limit);
+  const feed: FeedItem[] = page.map(({ f, itemName, itemTag, userName }) => ({
+    id: f.id,
+    itemId: f.itemId,
+    itemName,
+    itemTag,
+    user: { name: userName },
+    startedAt: f.startedAt.toISOString(),
+    endedAt: f.endedAt.toISOString(),
+    summary: f.summary,
+    clientNote: f.clientNote,
+    // As fotos entram na Tarefa 11.
+    photos: [],
+  }));
+  return { feed, nextBefore: rows.length > opts.limit ? feed.at(-1)!.endedAt : null };
 }

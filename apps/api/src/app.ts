@@ -8,6 +8,7 @@ import { adminRoutes } from './routes/admin.js';
 import { structureRoutes } from './routes/structure.js';
 import { editingRoutes } from './routes/editing.js';
 import { historyRoutes } from './routes/history.js';
+import { readingRoutes } from './routes/reading.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { httpError, registerErrorHandling } from './errors.js';
@@ -59,6 +60,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(structureRoutes);
   await app.register(editingRoutes);
   await app.register(historyRoutes);
+  await app.register(readingRoutes);
 
   app.get('/api/health', async () => {
     await deps.db.execute(sql`select 1`);
