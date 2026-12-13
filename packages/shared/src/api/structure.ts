@@ -101,6 +101,10 @@ export const PlanningPut = z.object({
 });
 export type PlanningPut = z.infer<typeof PlanningPut>;
 
+/** Histórico manual anterior à plataforma: um % realizado por mês (AAAA-MM), em ordem de mês. */
+export const BaselineResponse = z.object({ months: z.array(z.object({ month: z.string(), percent: z.number() })) });
+export type BaselineResponse = z.infer<typeof BaselineResponse>;
+
 // ---- marcos e pendências do cliente ----
 export const MilestoneCreate = z.object({
   name: z.string().trim().min(1, 'Informe o nome.'),

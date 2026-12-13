@@ -1,0 +1,29 @@
+.table { width: 100%; border-collapse: collapse; }
+.table th { text-align: left; font-size: 12px; letter-spacing: var(--label-spacing); text-transform: uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.table td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.input { width: 100%; min-height: 44px; padding: 0 10px; background: var(--card); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; font: inherit; }
+.check { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.check input { width: 22px; height: 22px; }
+.status { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rowEnd { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.head h2 { font-size: 18px; }
+.readonly { display: block; padding: 10px 0; }
+.groups { display: flex; flex-direction: column; gap: 22px; }
+.groups h3 { font-size: 14px; letter-spacing: var(--label-spacing); text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+.docs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.doc { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; min-height: 56px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.docInfo { display: flex; flex-direction: column; gap: 2px; }
+.docInfo span { color: var(--muted); font-size: 13px; }
+.docActions { display: inline-flex; gap: 8px; align-items: center; }
+.error { margin: 0; color: var(--bad); font-size: 13px; }
+.form { display: flex; flex-direction: column; gap: 14px; }
+
+@media (max-width: 760px) {
+  .table, .table tbody, .table tr, .table td { display: block; width: 100%; }
+  .table thead { display: none; }
+  .table tr { margin-bottom: 12px; padding: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .table td { border-bottom: 0; padding: 6px 0; }
+  .table td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; letter-spacing: var(--label-spacing); text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+}
+.linkButton { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--line2); color: var(--text); text-decoration: none; font-weight: 600; }

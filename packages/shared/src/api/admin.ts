@@ -93,9 +93,18 @@ export type ProjectOut = z.infer<typeof ProjectOut>;
 
 export const ProjectListItem = ProjectOut.pick({ id: true, code: true, name: true, city: true, state: true, status: true });
 export const ProjectListResponse = z.object({ projects: z.array(ProjectListItem) });
+export type ProjectListResponse = z.infer<typeof ProjectListResponse>;
 
 export const ZoneOut = z.object({ id: z.string(), code: z.string(), name: z.string(), position: z.number() });
-export const ProjectDetailResponse = z.object({ project: ProjectOut, zones: z.array(ZoneOut) });
+export type ZoneOut = z.infer<typeof ZoneOut>;
+export const ProjectDetailResponse = z.object({
+  project: ProjectOut,
+  zones: z.array(ZoneOut),
+  leaders: z.array(z.object({ id: z.string(), name: z.string(), email: z.string() })),
+  accessOrgs: z.array(z.object({ id: z.string(), name: z.string() })),
+});
+
+export type ProjectDetailResponse = z.infer<typeof ProjectDetailResponse>;
 
 export const ProjectLeadersBody = z.object({ userIds: z.array(UUID) });
 export const ProjectAccessBody = z.object({ orgIds: z.array(UUID) });

@@ -1,5 +1,5 @@
-import { todayInSaoPaulo } from '@tony/shared';
-import { and, eq, gte, lt } from 'drizzle-orm';
+import { BaselineResponse, todayInSaoPaulo } from '@tony/shared';
+import { and, asc, eq, gte, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import type { ZodTypeProvider } from 'fastify-type-provider-zod';
 import { z } from 'zod';
@@ -32,6 +32,27 @@ function nextMonthStart(month: string): string {
 export async function baselineRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
   const { db, clock } = app.deps;
+
+  r.get(
+    '/api/projects/:projectId/baseline',
+    { schema: { params: z.object({ projectId: z.string() }), response: { 200: BaselineResponse } } },
+    async (request) => {
+      const project = await loadProject(app, requireUser(request), request.params.projectId, 'admin');
+      const rows = await db
+        .select({ date: progressSnapshots.date, actual: progressSnapshots.actual })
+        .from(progressSnapshots)
+        .where(
+          and(
+            eq(progressSnapshots.projectId, project.id),
+            eq(progressSnapshots.scope, 'project'),
+            eq(progressSnapshots.source, 'manual'),
+          ),
+        )
+        .orderBy(asc(progressSnapshots.date));
+      // O PUT sempre grava `actual`; um nulo aqui não vem do histórico manual.
+      return { months: rows.flatMap((r) => (r.actual === null ? [] : [{ month: r.date.slice(0, 7), percent: r.actual }])) };
+    },
+  );
 
   r.put(
     '/api/projects/:projectId/baseline',

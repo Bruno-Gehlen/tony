@@ -34,6 +34,7 @@ export const ISOLATION_ROUTES: IsolationRoute[] = [
   ['DELETE', (w) => `/api/pendings/${w.projectA.pendingId}`, 'leader'],
   ['GET', (w) => `/api/projects/${w.projectA.id}/export.xlsx`],
   ['GET', (w) => `/api/projects/${w.projectA.id}/planning/template.xlsx`, 'admin'],
+  ['GET', (w) => `/api/projects/${w.projectA.id}/baseline`, 'admin'],
   ['POST', (w) => `/api/projects/${w.projectA.id}/planning/import?apply=0`, 'admin'],
   ['GET', (w) => `/api/projects/${w.projectA.id}/photos?itemId=${w.projectA.itemIds['CT-01']}`],
 ];

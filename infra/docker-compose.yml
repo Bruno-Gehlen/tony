@@ -49,6 +49,35 @@ services:
       - '1025:1025'
       - '8025:8025'
 
+  # Perfil `full`: API e front em imagens (docker compose --profile full up --build). Painel em http://localhost:8080.
+  api:
+    profiles: [full]
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgres://tony:tony@postgres:5432/tony
+      WEB_ORIGIN: http://localhost:8080
+      COOKIE_SECURE: 'false'
+      TRUST_PROXY: 'true'
+      S3_ENDPOINT: http://minio:9000
+      SMTP_URL: smtp://mailpit:1025
+
+  web:
+    profiles: [full]
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      - api
+    ports:
+      - '8080:80'
+
 volumes:
   pgdata:
   miniodata:
