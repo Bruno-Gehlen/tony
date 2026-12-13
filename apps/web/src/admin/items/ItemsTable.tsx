@@ -1,13 +1,17 @@
 import { formatBR, type OverviewItem } from '@tony/shared';
 import { fmtPct, fmtRelative } from '../../lib/format';
 import { SituationBadge } from '../../ui/SituationBadge';
-import type { ZoneGroup } from './ItemsTab';
+import type { OverviewZone, ZoneGroup } from './ItemsTab';
+import { ZoneActions } from './ZoneActions';
 import styles from './items.module.css';
 
 interface Props {
   groups: ZoneGroup[];
   selectedId: string | null;
   onOpen(itemId: string): void;
+  /** Só o admin recebe estes dois. */
+  onEditZone?(zone: OverviewZone): void;
+  onDeleteZone?(zone: OverviewZone): void;
 }
 
 export function ProgressBar({ percent }: { percent: number | null }) {
@@ -21,7 +25,7 @@ export function ProgressBar({ percent }: { percent: number | null }) {
   );
 }
 
-export function ItemsTable({ groups, selectedId, onOpen }: Props) {
+export function ItemsTable({ groups, selectedId, onOpen, onEditZone, onDeleteZone }: Props) {
   const now = new Date();
   return (
     <table className={styles.table}>
@@ -42,7 +46,9 @@ export function ItemsTable({ groups, selectedId, onOpen }: Props) {
           <tbody key={zone.id} aria-labelledby={headId}>
             <tr className={styles.zoneRow}>
               <th colSpan={7} scope="rowgroup">
-                <span id={headId}>{`${zone.code} · ${zone.name}`}</span> <span>{fmtPct(zone.percent)}</span>
+                <span id={headId}>{`${zone.code} · ${zone.name}`}</span>
+                {onEditZone && onDeleteZone && <ZoneActions zone={zone} onEdit={onEditZone} onDelete={onDeleteZone} />}{' '}
+                <span>{fmtPct(zone.percent)}</span>
               </th>
             </tr>
             {items.map((item) => (

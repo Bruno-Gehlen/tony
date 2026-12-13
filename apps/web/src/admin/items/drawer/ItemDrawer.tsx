@@ -10,7 +10,11 @@ import { Drawer } from '../../../ui/Drawer';
 import { SaveIndicator } from '../../../ui/SaveIndicator';
 import { useToast } from '../../../ui/Toast';
 import type { OverviewZone } from '../ItemsTab';
+import { useProjectContext } from '../../projects/ProjectLayout';
+import { DeleteItemDialog, ItemDialog } from '../StructureDialogs';
+import { HistorySection } from './HistorySection';
 import { NotesSection } from './NotesSection';
+import { PhotosSection } from './PhotosSection';
 import { StagesSection } from './StagesSection';
 import { TasksSection } from './TasksSection';
 import styles from './drawer.module.css';
@@ -63,6 +67,8 @@ export function ItemDrawer({ projectId, itemId, zones, group, onClose }: Props) 
     queryKey: qk.item(projectId, itemId),
     queryFn: () => api<ItemDetailResponse>(`/api/items/${itemId}`),
   });
+  const { canAdmin } = useProjectContext();
+  const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
   const save = useAutosaveGroupStatus(group);
   const onSaved = useUndoToast(projectId, itemId);
   // % total: o da última resposta do PATCH, até que chegue um dado mais novo do servidor.
@@ -88,7 +94,9 @@ export function ItemDrawer({ projectId, itemId, zones, group, onClose }: Props) 
           onItem={onItem}
         />
         <TasksSection projectId={projectId} itemId={itemId} tasks={q.data.tasks} syncedAt={q.dataUpdatedAt} onSaved={onSaved} />
+        <PhotosSection projectId={projectId} itemId={itemId} />
         <NotesSection projectId={projectId} itemId={itemId} notes={q.data.notes} onSaved={onSaved} />
+        <HistorySection projectId={projectId} itemId={itemId} />
       </>
     );
   }
@@ -101,9 +109,21 @@ export function ItemDrawer({ projectId, itemId, zones, group, onClose }: Props) 
             {item && <p className={styles.label}>{zone ? `${zone.code} · ${zone.name} · ${item.tag}` : item.tag}</p>}
             <h2>{item?.name ?? 'Item'}</h2>
           </div>
-          <Button variant="ghost" onClick={onClose}>
-            Fechar
-          </Button>
+          <div className={styles.headActions}>
+            {canAdmin && item && (
+              <>
+                <Button variant="ghost" onClick={() => setDialog('edit')}>
+                  Editar item
+                </Button>
+                <Button variant="ghost" onClick={() => setDialog('delete')}>
+                  Excluir item
+                </Button>
+              </>
+            )}
+            <Button variant="ghost" onClick={onClose}>
+              Fechar
+            </Button>
+          </div>
         </div>
         <div className={styles.headRow}>
           <span className={styles.total} aria-label="Total do item">
@@ -113,6 +133,10 @@ export function ItemDrawer({ projectId, itemId, zones, group, onClose }: Props) 
         </div>
       </header>
       <div className={styles.body}>{body}</div>
+      {dialog === 'edit' && item && <ItemDialog projectId={projectId} zones={zones} item={item} onClose={() => setDialog(null)} />}
+      {dialog === 'delete' && item && (
+        <DeleteItemDialog projectId={projectId} item={item} onClose={() => setDialog(null)} onDeleted={onClose} />
+      )}
     </Drawer>
   );
 }

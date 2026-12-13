@@ -23,3 +23,11 @@
 .cards { display: flex; flex-direction: column; gap: 10px; }
 .card { display: flex; flex-direction: column; gap: 8px; min-height: 44px; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .cardTop { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+
+.formError { margin: 0 0 14px; color: var(--bad); }
+.dialogError { display: block; margin-top: 8px; color: var(--bad); }
+.templateTitle { margin: 0 0 4px; font-size: 12px; letter-spacing: var(--label-spacing); text-transform: uppercase; color: var(--muted); }
+.templateStages { margin: 0 0 14px; padding-left: 20px; color: var(--muted); font-size: 14px; }
+.zoneActions { display: inline-flex; gap: 6px; margin-left: 12px; }
+.zoneActions button { min-height: 44px; padding: 0 10px; background: transparent; border: 0; color: var(--muted); font: inherit; cursor: pointer; }
+.structureBar { display: flex; gap: 10px; margin-left: auto; }

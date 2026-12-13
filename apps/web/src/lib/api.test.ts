@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { server, http, HttpResponse } from '../../test/msw';
-import { api, ApiError } from './api';
+import { api, ApiError, uploadToStorage } from './api';
 
 describe('api()', () => {
   it('GET não manda X-Requested-With; POST manda e serializa JSON', async () => {
@@ -55,5 +55,65 @@ describe('api()', () => {
       code: 'network',
       message: 'Sem conexão. Verifique a internet e tente de novo.',
     });
+  });
+});
+
+describe('uploadToStorage()', () => {
+  class FakeXhr {
+    static last: FakeXhr;
+    method = '';
+    url = '';
+    withCredentials: boolean | undefined;
+    headers: Record<string, string> = {};
+    sent: unknown;
+    status = 200;
+    upload: { onprogress: ((e: { lengthComputable: boolean; loaded: number; total: number }) => void) | null } = { onprogress: null };
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    constructor() {
+      FakeXhr.last = this;
+    }
+    open(method: string, url: string) {
+      this.method = method;
+      this.url = url;
+    }
+    setRequestHeader(k: string, v: string) {
+      this.headers[k] = v;
+    }
+    send(body: unknown) {
+      this.sent = body;
+    }
+  }
+
+  beforeEach(() => vi.stubGlobal('XMLHttpRequest', FakeXhr));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('faz PUT só com os cabeçalhos dados, sem cookies, e informa o progresso', async () => {
+    const file = new Blob(['x']);
+    const progress: number[] = [];
+    const done = uploadToStorage('https://storage.test/p?sig=1', { 'Content-Type': 'image/png' }, file, (f) => progress.push(f));
+    const xhr = FakeXhr.last;
+    expect(xhr.method).toBe('PUT');
+    expect(xhr.url).toBe('https://storage.test/p?sig=1');
+    expect(xhr.withCredentials).toBe(false);
+    expect(xhr.headers).toEqual({ 'Content-Type': 'image/png' });
+    expect(xhr.sent).toBe(file);
+    xhr.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 4 });
+    xhr.upload.onprogress?.({ lengthComputable: false, loaded: 0, total: 0 });
+    xhr.upload.onprogress?.({ lengthComputable: true, loaded: 4, total: 4 });
+    expect(progress).toEqual([0.25, 1]);
+    xhr.onload?.();
+    await expect(done).resolves.toBeUndefined();
+  });
+
+  it('status fora de 2xx rejeita com ApiError; erro de rede também', async () => {
+    const bad = uploadToStorage('https://storage.test/p', {}, new Blob(['x']));
+    FakeXhr.last.status = 403;
+    FakeXhr.last.onload?.();
+    await expect(bad).rejects.toMatchObject({ name: 'ApiError', status: 403, code: 'upload' });
+
+    const down = uploadToStorage('https://storage.test/p', {}, new Blob(['x']));
+    FakeXhr.last.onerror?.();
+    await expect(down).rejects.toMatchObject({ status: 0, code: 'network' });
   });
 });

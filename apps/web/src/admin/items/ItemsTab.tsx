@@ -8,6 +8,8 @@ import { qk } from '../../lib/query-keys';
 import { useIsMobile } from '../../lib/use-media';
 import { EmptyState } from '../../ui/EmptyState';
 import { useProjectContext } from '../projects/ProjectLayout';
+import { DeleteZoneDialog, ItemDialog, ZoneDialog } from './StructureDialogs';
+import { Button } from '../../ui/Button';
 import { ItemDrawer } from './drawer/ItemDrawer';
 import { ItemCards } from './ItemCards';
 import { ItemsTable } from './ItemsTable';
@@ -29,24 +31,27 @@ const FILTERS: { value: Situation | 'all'; label: string }[] = [
 /** Minúsculas e sem acento: "Balança" acha com "balanca". */
 const norm = (s: string) => s.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-export function groupByZone(zones: OverviewZone[], items: OverviewItem[]): ZoneGroup[] {
+export function groupByZone(zones: OverviewZone[], items: OverviewItem[], includeEmpty = false): ZoneGroup[] {
   return [...zones]
     .sort((a, b) => a.position - b.position)
     .map((zone) => ({
       zone,
       items: items.filter((i) => i.zoneId === zone.id).sort((a, b) => a.position - b.position),
     }))
-    .filter((g) => g.items.length > 0);
+    .filter((g) => includeEmpty || g.items.length > 0);
 }
 
 export function ItemsTab() {
-  const { project } = useProjectContext();
+  const { project, canAdmin } = useProjectContext();
   const projectId = project.id;
   const isMobile = useIsMobile();
   const [params, setParams] = useSearchParams();
   const itemId = params.get('item');
   const [search, setSearch] = useState('');
   const [situation, setSituation] = useState<Situation | 'all'>('all');
+  const [zoneDialog, setZoneDialog] = useState<{ zone?: OverviewZone } | null>(null);
+  const [deleteZone, setDeleteZone] = useState<OverviewZone | null>(null);
+  const [newItem, setNewItem] = useState(false);
   // Um grupo novo por item aberto: fechar e trocar de item salvam o que estiver pendente antes.
   const group = useMemo(() => new AutosaveGroup(), [itemId]);
 
@@ -63,8 +68,9 @@ export function ItemsTab() {
         (situation === 'all' || i.situation === situation) &&
         (!term || norm(i.tag).includes(term) || norm(i.name).includes(term)),
     );
-    return groupByZone(q.data.zones, items);
-  }, [q.data, search, situation]);
+    // O admin vê também as zonas vazias (para editar e excluir), enquanto não filtra.
+    return groupByZone(q.data.zones, items, canAdmin && !term && situation === 'all');
+  }, [q.data, search, situation, canAdmin]);
 
   const setItemParam = (id: string | null) =>
     setParams((prev) => {
@@ -92,13 +98,15 @@ export function ItemsTab() {
     if (await leaveCurrent()) setItemParam(null);
   };
 
+  const zoneHandlers = canAdmin ? { onEditZone: (zone: OverviewZone) => setZoneDialog({ zone }), onDeleteZone: setDeleteZone } : {};
+
   let body;
   if (q.isLoading) body = <p role="status">Carregando…</p>;
   else if (q.error) body = <p role="alert">{q.error.message}</p>;
-  else if (q.data && q.data.items.length === 0) body = <EmptyState text="Este projeto ainda não tem itens." />;
+  else if (q.data && q.data.items.length === 0 && groups.length === 0) body = <EmptyState text="Este projeto ainda não tem itens." />;
   else if (groups.length === 0) body = <EmptyState text="Nenhum item encontrado." />;
-  else if (isMobile) body = <ItemCards groups={groups} onOpen={openItem} />;
-  else body = <ItemsTable groups={groups} selectedId={itemId} onOpen={openItem} />;
+  else if (isMobile) body = <ItemCards groups={groups} onOpen={openItem} {...zoneHandlers} />;
+  else body = <ItemsTable groups={groups} selectedId={itemId} onOpen={openItem} {...zoneHandlers} />;
 
   return (
     <div>
@@ -118,8 +126,21 @@ export function ItemsTab() {
             </button>
           ))}
         </div>
+        {canAdmin && (
+          <div className={styles.structureBar}>
+            <Button variant="ghost" onClick={() => setZoneDialog({})}>
+              Nova zona
+            </Button>
+            <Button disabled={!q.data || q.data.zones.length === 0} onClick={() => setNewItem(true)}>
+              Novo item
+            </Button>
+          </div>
+        )}
       </div>
       {body}
+      {zoneDialog && <ZoneDialog projectId={projectId} {...(zoneDialog.zone ? { zone: zoneDialog.zone } : {})} onClose={() => setZoneDialog(null)} />}
+      {deleteZone && <DeleteZoneDialog projectId={projectId} zone={deleteZone} onClose={() => setDeleteZone(null)} />}
+      {newItem && q.data && <ItemDialog projectId={projectId} zones={q.data.zones} onClose={() => setNewItem(false)} />}
       {itemId && (
         <AutosaveGroupContext.Provider value={group}>
           <ItemDrawer key={itemId} projectId={projectId} itemId={itemId} zones={q.data?.zones ?? []} group={group} onClose={closeItem} />

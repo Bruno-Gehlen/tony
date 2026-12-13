@@ -31,3 +31,27 @@
 .note { padding: 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; }
 .note.internal { border-color: var(--warn); }
 .note p { margin: 0 0 6px; }
+
+.photoMeta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.photoMeta .input { flex: 1; min-width: 160px; width: auto; margin-top: 0; }
+.originGroup { display: inline-flex; border: 1px solid var(--line2); border-radius: 8px; overflow: hidden; }
+.originGroup button { min-height: 44px; padding: 0 14px; background: transparent; border: 0; color: var(--muted); font: inherit; cursor: pointer; }
+.originGroup button[aria-pressed='true'] { background: var(--card2); color: var(--lime); }
+.dropzone { margin-top: 10px; border: 1px dashed var(--line2); border-radius: 10px; }
+.dragging { border-color: var(--lime); }
+.dropButton { width: 100%; min-height: 64px; padding: 12px; background: transparent; border: 0; color: var(--muted); font: inherit; cursor: pointer; }
+.uploads { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.upload { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.uploadError { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.thumbs { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; }
+.thumb { display: block; width: 100%; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; background: var(--bg2); cursor: pointer; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photoLarge { max-width: 100%; border-radius: 8px; }
+
+.history { margin-top: 22px; }
+.history > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.historyList { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.historyRow { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.historyChange { font-family: var(--font-mono); }
+.reverted { color: var(--muted); }
+.headActions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
