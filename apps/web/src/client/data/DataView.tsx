@@ -1,16 +1,44 @@
+import { useQuery } from '@tanstack/react-query';
+import type { CurveResponse } from '@tony/shared';
+import { api } from '../../lib/api';
+import { qk } from '../../lib/query-keys';
+import { SCurve } from '../charts/SCurve';
 import { useClientProject } from '../use-client-project';
 import { DataHeader } from './DataHeader';
 import { Kpis } from './Kpis';
+import { Milestones } from './Milestones';
 import styles from '../client.module.css';
 
-/** Página rolável do modo Dados. As seções abaixo dos indicadores chegam nas próximas tarefas. */
+/** Página rolável do modo Dados. As seções abaixo dos marcos chegam nas próximas tarefas. */
 export function DataView() {
-  const { overview } = useClientProject();
+  const { projectId, overview } = useClientProject();
   const data = overview.data!;
+  const curve = useQuery({
+    queryKey: qk.curve(projectId),
+    queryFn: () => api<CurveResponse>(`/api/projects/${projectId}/curve`),
+  });
   return (
     <div className={styles.dataView}>
       <DataHeader project={data.project} />
       <Kpis kpis={data.kpis} />
+      <div className={styles.gridCurve}>
+        <section className={styles.card} aria-labelledby="curve-title">
+          <h2 id="curve-title" className={styles.cardTitle}>Avanço físico acumulado — planejado × realizado</h2>
+          <p className={styles.cardSub}>% concluído do projeto inteiro, semana a semana</p>
+          {curve.data ? (
+            <SCurve points={curve.data.points} today={curve.data.today} contractDelivery={curve.data.contractDelivery} />
+          ) : curve.isError ? (
+            <p className={styles.empty}>Não foi possível carregar a curva.</p>
+          ) : (
+            <p className={styles.empty}>Carregando a curva…</p>
+          )}
+        </section>
+        <section className={styles.card} aria-labelledby="ms-title">
+          <h2 id="ms-title" className={styles.cardTitle}>Marcos do contrato</h2>
+          <p className={styles.cardSub}>datas previstas e realizadas</p>
+          <Milestones milestones={data.milestones} />
+        </section>
+      </div>
     </div>
   );
 }

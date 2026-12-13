@@ -79,3 +79,34 @@
   .kpis { grid-template-columns: repeat(2, 1fr); }
   .kpiHero .kpiValue { font-size: 40px; }
 }
+
+/* Curva S e marcos */
+.gridCurve { display: grid; grid-template-columns: 1.7fr 1fr; gap: 14px; margin-bottom: 14px; }
+.card { min-width: 0; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
+.cardTitle { margin: 0; font-size: 16px; font-weight: 650; }
+.cardSub { margin: 2px 0 12px; font-size: 12.5px; color: var(--muted); }
+.empty { margin: 0; padding: 12px 0; color: var(--muted); }
+.scurve { position: relative; }
+.scurveBar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.legendInline { display: flex; gap: 14px; font-size: 12.5px; color: var(--muted); }
+.legendInline i { display: inline-block; width: 14px; height: 3px; margin-right: 6px; vertical-align: middle; border-radius: 2px; }
+.lkActual { background: var(--lime); }
+.lkPlan { background: var(--plan); }
+.linkButton { min-height: 44px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 8px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.linkButton:hover { border-color: var(--lime); }
+.scurveWrap { position: relative; }
+.scurveWrap svg:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.tip { position: absolute; top: 8px; min-width: 150px; padding: 8px 10px; background: var(--card); border: 1px solid var(--line2); border-radius: 8px; font-size: 12.5px; pointer-events: none; }
+.table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.table th, .table td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--line); }
+.table th { color: var(--muted); font-weight: 500; }
+.table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.milestones { list-style: none; margin: 0; padding: 0; }
+.milestone { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.milestone:last-child { border-bottom: 0; }
+.msStatus { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.milestone[data-status='at_risk'] .msStatus { color: var(--warn); }
+.msName { display: flex; flex-direction: column; }
+.msName small { color: var(--muted); font-size: 12px; }
+.msDate { font-size: 12.5px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 960px) { .gridCurve { grid-template-columns: 1fr; } }

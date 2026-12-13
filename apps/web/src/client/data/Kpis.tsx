@@ -7,7 +7,7 @@ import styles from '../client.module.css';
 type KpiData = OverviewResponse['kpis'];
 
 /** Desvio em pontos percentuais, sinal sempre visível: "−4 p.p.", "+2 p.p.", "0 p.p.". */
-function fmtPp(v: number): string {
+export function fmtPp(v: number): string {
   const n = Math.round(Math.abs(v));
   if (n === 0) return '0 p.p.';
   return `${v > 0 ? '+' : '−'}${n} p.p.`;
