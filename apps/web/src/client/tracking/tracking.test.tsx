@@ -1,0 +1,183 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { overviewFixture } from '../../../test/fixtures';
+import { projectListItem, renderClient, type ClientProjectListItem } from '../../../test/client';
+import { renderWithProviders } from '../../../test/render';
+import { hasWebGL2 } from '../../lib/webgl';
+import { useTrackingUrl } from './use-tracking-url';
+
+vi.mock('../../lib/webgl', () => ({ hasWebGL2: vi.fn(() => true) }));
+
+const NO_WEBGL = 'Seu navegador não conseguiu abrir o holograma. Mostrando os dados.';
+const NO_MODEL = 'O modelo 3D desta usina ainda não está disponível.';
+
+const modeSwitch = () => screen.findByRole('group', { name: 'Modo de visualização' });
+const holoButton = async () => within(await modeSwitch()).getByRole('button', { name: 'Holograma' });
+const dataButton = async () => within(await modeSwitch()).getByRole('button', { name: 'Dados' });
+const holoRegion = () => screen.queryByRole('region', { name: 'Holograma', hidden: true });
+
+function mockMobile(mobile: boolean) {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: mobile && query === '(max-width: 760px)',
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
+describe('Acompanhamento: modo inicial', () => {
+  beforeEach(() => vi.mocked(hasWebGL2).mockReturnValue(true));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('desktop sem parâmetro abre no Holograma; ?modo=dados abre no Dados', async () => {
+    const holo = renderClient('/p/0427');
+    expect(await holoButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(await dataButton()).toHaveAttribute('aria-pressed', 'false');
+    expect(holoRegion()).toBeVisible();
+    expect(screen.queryByRole('heading', { name: overviewFixture.project.name })).not.toBeInTheDocument();
+    holo.unmount();
+
+    renderClient('/p/0427?modo=dados');
+    expect(await dataButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(await holoButton()).toHaveAttribute('aria-pressed', 'false');
+    expect(await screen.findByRole('heading', { name: overviewFixture.project.name })).toBeInTheDocument();
+    // O holograma só monta na primeira vez que é mostrado.
+    expect(holoRegion()).not.toBeInTheDocument();
+    // Cabeçalho do modo Dados.
+    expect(screen.getByText('Cidade Exemplo/SP · Projeto 0427')).toBeInTheDocument();
+    expect(screen.getByText(/^Situação em \d{2}\/\d{2}\/\d{4} · última atualização /)).toBeInTheDocument();
+    const planilha = screen.getByRole('link', { name: 'Planilha' });
+    expect(planilha).toHaveAttribute('href', `/api/projects/${overviewFixture.project.id}/export.xlsx`);
+    expect(planilha).toHaveAttribute('download');
+    expect(screen.getByRole('group', { name: 'Progresso geral' })).toHaveTextContent('74%');
+  });
+
+  it('celular sem parâmetro abre no Dados', async () => {
+    mockMobile(true);
+    renderClient('/p/0427');
+    expect(await dataButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('heading', { name: overviewFixture.project.name })).toBeInTheDocument();
+    expect(holoRegion()).not.toBeInTheDocument();
+    // A chave continua funcionando: o Holograma fica explícito na URL.
+    await userEvent.click(await holoButton());
+    await waitFor(() => expect(holoRegion()).toBeVisible());
+    expect(await holoButton()).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('sem WebGL abre no Dados com o aviso e a opção Holograma desabilitada', async () => {
+    vi.mocked(hasWebGL2).mockReturnValue(false);
+    renderClient('/p/0427');
+    expect(await screen.findByText(NO_WEBGL)).toBeInTheDocument();
+    const holo = await holoButton();
+    expect(holo).toBeDisabled();
+    expect(holo).toHaveAttribute('title', NO_WEBGL);
+    expect(await dataButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(holoRegion()).not.toBeInTheDocument();
+    await userEvent.keyboard('d');
+    expect(holoRegion()).not.toBeInTheDocument();
+  });
+
+  it('showDemoModel=false abre no Dados com "O modelo 3D desta usina ainda não está disponível."', async () => {
+    renderClient('/p/0427', {
+      overview: { ...overviewFixture, project: { ...overviewFixture.project, showDemoModel: false } },
+    });
+    expect(await screen.findByText(NO_MODEL)).toBeInTheDocument();
+    const holo = await holoButton();
+    expect(holo).toBeDisabled();
+    expect(holo).toHaveAttribute('title', NO_MODEL);
+    expect(holoRegion()).not.toBeInTheDocument();
+  });
+});
+
+describe('Acompanhamento: troca de modo', () => {
+  beforeEach(() => vi.mocked(hasWebGL2).mockReturnValue(true));
+
+  it('tecla D alterna o modo, mas não quando o foco está num campo de texto', async () => {
+    const other: ClientProjectListItem = { ...projectListItem, id: 'proj-0533', code: '0533', name: 'UTM Outra' };
+    const { router } = renderClient('/p/0427', { projects: [projectListItem, other] });
+    expect(await holoButton()).toHaveAttribute('aria-pressed', 'true');
+    const region = holoRegion();
+
+    await userEvent.keyboard('d');
+    await waitFor(() => expect(router.state.location.search).toBe('?modo=dados'));
+    // Troca de modo entra no histórico: "voltar" desfaz.
+    expect(router.state.historyAction).toBe('PUSH');
+    expect(await dataButton()).toHaveAttribute('aria-pressed', 'true');
+    // O holograma fica montado, escondido e inativo.
+    await waitFor(() => expect(holoRegion()).not.toBeVisible());
+    expect(holoRegion()).toHaveAttribute('data-active', 'false');
+
+    await userEvent.keyboard('D');
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    await waitFor(() => expect(holoRegion()).toBeVisible());
+    expect(holoRegion()).toBe(region);
+    expect(holoRegion()).toHaveAttribute('data-active', 'true');
+
+    // Foco num campo de texto: a tecla é do campo.
+    const input = document.createElement('input');
+    document.body.appendChild(input);
+    input.focus();
+    await userEvent.keyboard('d');
+    expect(router.state.location.search).toBe('');
+    input.remove();
+
+    // Foco num select (o seletor de projeto): também não alterna.
+    screen.getByRole('combobox', { name: 'Projeto' }).focus();
+    await userEvent.keyboard('d');
+    expect(router.state.location.pathname).toBe('/p/0427');
+    expect(router.state.location.search).toBe('');
+
+    // Clique na chave também alterna.
+    await userEvent.click(await dataButton());
+    await waitFor(() => expect(router.state.location.search).toBe('?modo=dados'));
+  });
+});
+
+function Harness() {
+  const t = useTrackingUrl();
+  return (
+    <div>
+      <output data-testid="state">{JSON.stringify([t.mode, t.itemTag, t.zoneCode, t.paint])}</output>
+      <button type="button" onClick={() => t.selectItem('CT-01')}>item</button>
+      <button type="button" onClick={() => t.selectZone('Z3')}>zona</button>
+      <button type="button" onClick={() => t.selectItem(null)}>sem item</button>
+      <button type="button" onClick={() => t.selectItem('CT-02', { mode: 'dados' })}>item nos dados</button>
+      <button type="button" onClick={() => t.setPaint('status')}>status</button>
+      <button type="button" onClick={() => t.setPaint('holo')}>holo</button>
+    </div>
+  );
+}
+
+describe('useTrackingUrl', () => {
+  it('selecionar item tira a zona da URL e vice-versa', async () => {
+    const { router } = renderWithProviders(<Harness />, { route: '/p/0427?zona=Z1&pintar=zona' });
+    const state = () => JSON.parse(screen.getByTestId('state').textContent!);
+    expect(state()).toEqual(['holo', null, 'Z1', 'zona']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'item' }));
+    expect(state()).toEqual(['holo', 'CT-01', null, 'zona']);
+    expect(router.state.location.search).toBe('?pintar=zona&item=CT-01');
+    // Seleção não entra no histórico.
+    expect(router.state.historyAction).toBe('REPLACE');
+
+    await userEvent.click(screen.getByRole('button', { name: 'zona' }));
+    expect(state()).toEqual(['holo', null, 'Z3', 'zona']);
+    expect(router.state.location.search).toBe('?pintar=zona&zona=Z3');
+    expect(router.state.historyAction).toBe('REPLACE');
+
+    await userEvent.click(screen.getByRole('button', { name: 'item' }));
+    await userEvent.click(screen.getByRole('button', { name: 'sem item' }));
+    expect(state()).toEqual(['holo', null, null, 'zona']);
+
+    await userEvent.click(screen.getByRole('button', { name: 'status' }));
+    expect(state()).toEqual(['holo', null, null, 'status']);
+    await userEvent.click(screen.getByRole('button', { name: 'holo' }));
+    expect(router.state.location.search).toBe('');
+
+    // Selecionar e trocar de modo juntos: a troca de modo entra no histórico.
+    await userEvent.click(screen.getByRole('button', { name: 'item nos dados' }));
+    expect(state()).toEqual(['dados', 'CT-02', null, 'holo']);
+    expect(router.state.historyAction).toBe('PUSH');
+  });
+});
