@@ -1,0 +1,33 @@
+.head { position: sticky; top: 0; z-index: 1; display: flex; flex-direction: column; gap: 10px; padding: 18px 20px 14px; background: var(--card); border-bottom: 1px solid var(--line); }
+.headRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.head h2 { font-size: 20px; margin: 2px 0 0; }
+.total { font-size: 32px; font-weight: 700; color: var(--lime); }
+.body { padding: 4px 20px 32px; }
+.label { display: block; margin: 0 0 10px; font-family: var(--font-mono); font-size: 12px; font-weight: 400; letter-spacing: var(--label-spacing); text-transform: uppercase; color: var(--muted); }
+.hint { font-size: 13px; color: var(--muted); }
+.error { margin: 4px 0 0; color: var(--bad); font-size: 13px; }
+.section { margin-top: 22px; }
+
+.stage { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.stageHead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.stageControls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.stageControls input[type='range'] { flex: 1; min-width: 140px; min-height: 44px; accent-color: var(--lime); }
+.number, .date, .input, .taskText, .textarea { min-height: 44px; padding: 0 10px; background: var(--bg2); color: var(--text); border: 1px solid var(--line2); border-radius: 8px; font: inherit; }
+.number { width: 72px; }
+.number[aria-invalid='true'] { border-color: var(--bad); }
+.input { width: 100%; margin-top: 8px; }
+.textarea { width: 100%; padding: 10px; resize: vertical; margin-bottom: 8px; }
+
+.tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.task { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.task input[type='checkbox'] { width: 22px; height: 22px; flex: none; accent-color: var(--lime); }
+.taskText { flex: 1; min-width: 0; }
+.taskDone { display: flex; flex-direction: column; gap: 2px; }
+.iconButton { min-width: 44px; min-height: 44px; background: transparent; border: 0; color: var(--muted); font: inherit; cursor: pointer; }
+
+.internal { padding: 12px; border: 1px solid var(--warn); border-radius: 10px; }
+.internalLabel { display: block; margin-bottom: 4px; font-family: var(--font-mono); font-size: 11px; letter-spacing: var(--label-spacing); text-transform: uppercase; color: var(--warn); }
+.notes { list-style: none; margin: 22px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.note { padding: 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; }
+.note.internal { border-color: var(--warn); }
+.note p { margin: 0 0 6px; }

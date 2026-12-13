@@ -1,4 +1,9 @@
-import { formatBR, todayInSaoPaulo, daysBetween } from '@tony/shared';
+import { daysBetween, displayPercent, formatBR, todayInSaoPaulo } from '@tony/shared';
+
+/** Percentual para exibição: `displayPercent` + "%"; `null` → "—". */
+export function fmtPct(v: number | null): string {
+  return v === null ? '—' : `${displayPercent(v)}%`;
+}
 
 export function fmtDeviation(days: number | null): string {
   if (days === null) return '—';
