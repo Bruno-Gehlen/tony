@@ -20,3 +20,14 @@ export type LoginBody = z.infer<typeof LoginBody>;
 
 export const MeResponse = z.object({ user: SessionUser });
 export type MeResponse = z.infer<typeof MeResponse>;
+
+export const NewPassword = z.string().min(10, 'A senha precisa ter pelo menos 10 caracteres.');
+
+export const PasswordResetRequestBody = z.object({ email: z.string().min(1, 'Informe o e-mail.') });
+export type PasswordResetRequestBody = z.infer<typeof PasswordResetRequestBody>;
+
+export const TokenPasswordBody = z.object({
+  token: z.string().min(1, 'Link inválido ou expirado.'),
+  password: NewPassword,
+});
+export type TokenPasswordBody = z.infer<typeof TokenPasswordBody>;

@@ -7,19 +7,22 @@ import { authRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { httpError, registerErrorHandling } from './errors.js';
+import { createMemoryMailer, type Mailer } from './mail/mailer.js';
 import { createLocalBus, type Bus } from './realtime/bus.js';
 
-// `mailer` e `storage` entram nas Tarefas 4 e 11.
+// `storage` entra na Tarefa 11.
 export interface AppDeps {
   config: Config;
   db: Db;
   clock?: () => Date;
   bus?: Bus;
+  mailer?: Mailer;
 }
 
 export interface ResolvedDeps extends AppDeps {
   clock: () => Date;
   bus: Bus;
+  mailer: Mailer;
 }
 
 declare module 'fastify' {
@@ -38,6 +41,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     ...deps,
     clock: deps.clock ?? (() => new Date()),
     bus: deps.bus ?? createLocalBus(),
+    mailer: deps.mailer ?? createMemoryMailer(),
   });
 
   await app.register(rateLimit, {

@@ -4,6 +4,7 @@ import { buildApp } from '../src/app.js';
 import type { Config } from '../src/config.js';
 import { createDb, type Db } from '../src/db/client.js';
 import { ensureStageTemplates } from '../src/db/templates.js';
+import { createMemoryMailer } from '../src/mail/mailer.js';
 import { createLocalBus, type Bus } from '../src/realtime/bus.js';
 
 const TEST_DATABASE_URL =
@@ -22,6 +23,7 @@ export interface TestContext {
   db: Db;
   clock: TestClock;
   bus: Bus;
+  mail: ReturnType<typeof createMemoryMailer>;
   close(): Promise<void>;
 }
 
@@ -63,7 +65,8 @@ export async function createTestContext(): Promise<TestContext> {
     },
   };
   const bus = createLocalBus();
-  const app = await buildApp({ config: testConfig, db, clock: () => clock.now, bus });
+  const mail = createMemoryMailer();
+  const app = await buildApp({ config: testConfig, db, clock: () => clock.now, bus, mailer: mail });
   await app.ready();
 
   return {
@@ -71,6 +74,7 @@ export async function createTestContext(): Promise<TestContext> {
     db,
     clock,
     bus,
+    mail,
     async close() {
       await app.close();
       await bus.close();
