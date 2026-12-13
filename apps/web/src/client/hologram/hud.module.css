@@ -3,9 +3,9 @@
   --holo-rgb: 196, 236, 84;
   position: relative;
   overflow: hidden;
-  /* Ocupa a área do <main> inteira, abaixo da barra superior. */
+  /* Ocupa a área do <main> inteira, abaixo da barra superior (altura medida em `--topbar-h`), sem faixa vazia embaixo. */
   margin: -20px -24px -48px;
-  height: calc(100dvh - 104px);
+  height: calc(100dvh - var(--topbar-h, 57px));
   min-height: 520px;
   background: radial-gradient(ellipse at 55% 45%, #0f2c1d 0%, var(--bg) 70%);
 }
@@ -152,12 +152,15 @@
 .noNode { display: block; font-size: 11.5px; color: var(--muted); font-style: italic; }
 
 /* Celular: holograma em tela cheia; resumo num botão; detalhe numa gaveta que sobe de baixo. */
-.mobile { margin: -14px -14px -40px; height: calc(100dvh - 150px); min-height: 420px; }
+.mobile { margin: -14px -14px -40px; height: calc(100dvh - var(--topbar-h, 102px)); min-height: 420px; }
 .zonesToggle { position: absolute; z-index: 3; top: 12px; left: 12px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 8px; background: rgba(9, 27, 18, 0.85); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .mobile .tl { top: 64px; left: 12px; right: 12px; width: auto; max-height: calc(100% - 140px); }
-.mobile .bc { bottom: 12px; padding: 6px 8px; gap: 8px; }
+/* "Pintar por" numa linha própria: os três botões e "Visão geral" cabem inteiros em 360 px. */
+.mobile .bc { bottom: 12px; left: 12px; right: 12px; transform: none; flex-wrap: wrap; justify-content: center; row-gap: 4px; padding: 6px 8px; gap: 8px; }
+.mobile .bc > .label { flex-basis: 100%; text-align: center; }
+.mobile .seg button { padding: 0 9px; }
 .mobile .seg button, .mobile .btn, .mobile .zone { min-height: 44px; }
-.mobile .note { right: 12px; bottom: 70px; }
+.mobile .note { right: 12px; bottom: 100px; }
 .sheet {
   position: absolute;
   z-index: 4;

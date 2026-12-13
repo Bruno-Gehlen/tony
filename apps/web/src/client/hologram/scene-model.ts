@@ -194,3 +194,51 @@ export function labelsFor(
     tone: 'zone' as const,
   }));
 }
+
+export interface LabelBox {
+  key: string;
+  /** Canto superior esquerdo e tamanho, em px na tela. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/**
+ * Desencavala rótulos na tela: o mais baixo fica no lugar e cada um acima que encosta num já
+ * posicionado sobe até ficar `gap` px acima dele. A ordem vertical não muda. Devolve o
+ * deslocamento vertical (px, ≤ 0) de cada rótulo pela `key`.
+ */
+export function declutterLabels(boxes: readonly LabelBox[], gap: number): Map<string, number> {
+  const order = [...boxes].sort((a, b) => b.y - a.y || a.key.localeCompare(b.key));
+  const placed: LabelBox[] = [];
+  const out = new Map<string, number>();
+  for (const box of order) {
+    let y = box.y;
+    for (let moved = true; moved; ) {
+      moved = false;
+      for (const p of placed) {
+        const overlap =
+          box.x < p.x + p.w && p.x < box.x + box.w && y < p.y + p.h + gap && p.y < y + box.h + gap;
+        if (overlap) {
+          y = p.y - gap - box.h;
+          moved = true;
+        }
+      }
+    }
+    placed.push({ ...box, y });
+    out.set(box.key, y - box.y);
+  }
+  return out;
+}
+
+/** Tempo parado antes do giro automático da visão geral. */
+export const IDLE_BEFORE_SPIN_MS = 5000;
+
+/**
+ * Giro automático da câmera: só na visão geral sem nada selecionado (inclusive item sem peça no
+ * modelo 3D, que não move a câmera mas é seleção), sem movimento reduzido e depois de 5 s parado.
+ */
+export function shouldAutoSpin(state: { hasSelection: boolean; reduced: boolean; idleMs: number }): boolean {
+  return !state.hasSelection && !state.reduced && state.idleMs >= IDLE_BEFORE_SPIN_MS;
+}

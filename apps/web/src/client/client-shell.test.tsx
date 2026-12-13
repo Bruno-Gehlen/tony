@@ -81,6 +81,16 @@ describe('estrutura do cliente (/p/:codigo)', () => {
     expect(FakeEventSource.last.url).toBe(`/api/projects/${overviewFixture.project.id}/stream`);
   });
 
+  it('a aba Acompanhamento volta com o modo, a seleção e a pintura de antes de Fotos', async () => {
+    const { router } = renderClient('/p/0427?modo=dados&item=CT-01');
+    const tabs = await screen.findByRole('navigation', { name: 'Abas do projeto' });
+    await userEvent.click(within(tabs).getByRole('link', { name: 'Fotos' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/p/0427/fotos'));
+    const back = within(tabs).getByRole('link', { name: 'Acompanhamento' });
+    expect(back).toHaveAttribute('href', '/p/0427?modo=dados&item=CT-01');
+    expect(back).not.toHaveAttribute('aria-current');
+  });
+
   it('mostra "Reconectando…" só depois de um erro do stream', async () => {
     renderClient('/p/0427');
     await screen.findByRole('navigation', { name: 'Abas do projeto' });

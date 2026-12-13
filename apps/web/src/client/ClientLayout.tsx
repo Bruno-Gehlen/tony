@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useParams } from 'react-router';
 import { useQuery } from '@tanstack/react-query';
 import type { OverviewResponse, ProjectListResponse } from '@tony/shared';
@@ -139,24 +139,47 @@ function ClientShell({
   const { user } = useMe();
   const logout = useLogout();
   const isMobile = useIsMobile();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [modeSlot, setModeSlot] = useState<HTMLElement | null>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => setMenuOpen(false), [pathname]);
 
+  // Altura real da barra superior em `--topbar-h`: o holograma ocupa exatamente o resto da tela.
+  useLayoutEffect(() => {
+    const shell = shellRef.current;
+    const header = headerRef.current;
+    if (!shell || !header) return;
+    const update = () => shell.style.setProperty('--topbar-h', `${header.offsetHeight}px`);
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, []);
+
   const base = `/p/${encodeURIComponent(project.code)}`;
+
+  // Voltar ao Acompanhamento pela aba reabre o mesmo modo (e seleção e pintura) de antes de Fotos ou Documentos.
+  const onTracking = pathname === base;
+  const [tracking, setTracking] = useState({ code: project.code, search: onTracking ? search : '' });
+  if (onTracking && (tracking.code !== project.code || tracking.search !== search)) {
+    setTracking({ code: project.code, search });
+  }
+  const trackingSearch = tracking.code === project.code ? tracking.search : '';
   const canPanel = user?.role === 'admin' || user?.role === 'leader';
 
   const tabs = (
     <nav aria-label="Abas do projeto" className={styles.tabs}>
       {[
-        { to: base, label: 'Acompanhamento', end: true },
+        { to: `${base}${trackingSearch}`, label: 'Acompanhamento', end: true },
         { to: `${base}/fotos`, label: 'Fotos', end: false },
         { to: `${base}/documentos`, label: 'Documentos', end: false },
       ].map((t) => (
         <NavLink
-          key={t.to}
+          key={t.label}
           to={t.to}
           end={t.end}
           className={({ isActive }) => (isActive ? `${styles.tab} ${styles.tabActive}` : styles.tab)}
@@ -187,8 +210,8 @@ function ClientShell({
 
   return (
     <ModeSlotContext.Provider value={modeSlot}>
-      <div className={styles.shell}>
-        <header className={styles.topbar}>
+      <div ref={shellRef} className={styles.shell}>
+        <header ref={headerRef} className={styles.topbar}>
           {isMobile ? (
             <>
               <div className={styles.topRow}>

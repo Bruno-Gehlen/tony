@@ -15,6 +15,7 @@ import {
   LineSegments,
   MathUtils,
   MeshBasicMaterial,
+  Vector3,
   Raycaster,
   Vector2,
   type Mesh,
@@ -25,7 +26,16 @@ import { fmtPct } from '../../lib/format';
 import type { PaintMode } from '../tracking/use-tracking-url';
 import { createHoloMaterial } from './holo-material';
 import { LIME, ZONE_PALETTE, visualParams, type VisualParams } from './holo-visual';
-import { frame, labelsFor, pickTarget, type Scene, type SceneNode } from './scene-model';
+import {
+  declutterLabels,
+  frame,
+  labelsFor,
+  pickTarget,
+  shouldAutoSpin,
+  type LabelBox,
+  type Scene,
+  type SceneNode,
+} from './scene-model';
 import styles from './holo-canvas.module.css';
 
 /** O que está selecionado: item pela `tag`, zona pelo `code`. */
@@ -57,7 +67,6 @@ const RING_RADIUS = 31;
 const GRID_COLOR = '#1d4130';
 /** Clique só conta se o ponteiro andou menos que isto desde o `pointerdown` (arrastar gira). */
 const CLICK_SLOP_PX = 5;
-const IDLE_BEFORE_SPIN_MS = 5000;
 const SPIN_DEG_PER_S = 3;
 const BEAM_TURN_S = 8;
 /** Materialização: cada nó leva 300 ms, com início escalonado, terminando em ~1,5 s. */
@@ -312,13 +321,15 @@ function Stage({ reduced }: { reduced: boolean }) {
 
 interface CameraRigProps {
   selKey: string;
+  /** Qualquer seleção, inclusive de item sem peça no 3D (que não muda `selKey`): sem giro automático. */
+  hasSelection: boolean;
   target: { center: Vec3; radius: number };
   /** Deslocamento da imagem para fugir dos painéis: `x` em px para a direita, `lift` em fração da altura para cima. */
   offset: { x: number; lift: number };
   reduced: boolean;
 }
 
-function CameraRig({ selKey, target, offset, reduced }: CameraRigProps) {
+function CameraRig({ selKey, hasSelection, target, offset, reduced }: CameraRigProps) {
   const ref = useRef<CameraControlsImpl>(null);
   const camera = useThree((s) => s.camera) as PerspectiveCamera;
   const size = useThree((s) => s.size);
@@ -363,8 +374,9 @@ function CameraRig({ selKey, target, offset, reduced }: CameraRigProps) {
 
   useFrame((_, delta) => {
     const c = ref.current;
-    if (!c || selKey !== '' || reduced) return;
-    if (performance.now() - lastInteraction.current < IDLE_BEFORE_SPIN_MS) return;
+    if (!c) return;
+    const idleMs = performance.now() - lastInteraction.current;
+    if (!shouldAutoSpin({ hasSelection, reduced, idleMs })) return;
     void c.rotate(SPIN_DEG_PER_S * DEG * Math.min(delta, 0.1), 0, false);
   });
 
@@ -476,6 +488,54 @@ interface LabelView {
 }
 
 const HTML_STYLE = { pointerEvents: 'none' } as const;
+/** Espaço mínimo entre rótulos de zona empilhados (px). */
+const LABEL_GAP_PX = 4;
+
+/**
+ * Rótulos de zona da visão geral não se sobrepõem: a cada quadro, projeta a âncora de cada um,
+ * calcula o deslocamento com `declutterLabels` e o aplica pela variável `--dy` (o CSS só a usa
+ * no tom `zone`; rótulos de item, usados para mirar o clique, ficam exatamente na âncora).
+ */
+function ZoneLabelDeclutter({
+  zones,
+  layer,
+}: {
+  zones: { key: string; anchor: Vec3 }[];
+  layer: RefObject<HTMLDivElement | null>;
+}) {
+  const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  const v = useMemo(() => new Vector3(), []);
+  const sizes = useMemo(() => new WeakMap<HTMLElement, { text: string; w: number; h: number }>(), []);
+  useFrame(() => {
+    const root = layer.current;
+    if (!root) return;
+    const boxes: (LabelBox & { el: HTMLElement })[] = [];
+    for (const z of zones) {
+      const dataKey = z.key.slice(z.key.indexOf(':') + 1);
+      const el = root.querySelector<HTMLElement>(`[data-tone="zone"][data-holo-label="${CSS.escape(dataKey)}"]`);
+      if (!el) continue;
+      const text = el.textContent ?? '';
+      let m = sizes.get(el);
+      if (!m || m.text !== text || m.w === 0) {
+        m = { text, w: el.offsetWidth, h: el.offsetHeight };
+        sizes.set(el, m);
+      }
+      v.set(z.anchor.x, z.anchor.y, z.anchor.z).project(camera);
+      if (v.z > 1) continue;
+      const cx = ((v.x + 1) / 2) * size.width;
+      const cy = ((1 - v.y) / 2) * size.height;
+      boxes.push({ key: z.key, x: cx - m.w / 2, y: cy - m.h / 2, w: m.w, h: m.h, el });
+    }
+    if (boxes.length === 0) return;
+    const dy = declutterLabels(boxes, LABEL_GAP_PX);
+    for (const b of boxes) {
+      const value = `${Math.round(dy.get(b.key) ?? 0)}px`;
+      if (b.el.style.getPropertyValue('--dy') !== value) b.el.style.setProperty('--dy', value);
+    }
+  });
+  return null;
+}
 
 /**
  * Um `Html` por rótulo possível (zonas, itens e o do hover), sempre montado: o conteúdo aparece e
@@ -605,13 +665,17 @@ export function HoloCanvas({ scene, paint, selected, hoveredTag, onHover, onPick
     });
   }
 
+  const zoneSlots = useMemo(
+    () => scene.zones.map((z) => ({ key: `zone:${z.code}`, anchor: z.anchor })),
+    [scene.zones],
+  );
   const slots = useMemo(
     () => [
-      ...scene.zones.map((z) => ({ key: `zone:${z.code}`, anchor: z.anchor })),
+      ...zoneSlots,
       ...scene.nodes.filter((n) => n.itemId !== null).map((n) => ({ key: `item:${n.tag}`, anchor: n.anchor })),
       { key: 'hover', anchor: { x: 0, y: 0, z: 0 } },
     ],
-    [scene.zones, scene.nodes],
+    [zoneSlots, scene.nodes],
   );
 
   const offset = mobile
@@ -644,7 +708,8 @@ export function HoloCanvas({ scene, paint, selected, hoveredTag, onHover, onPick
           />
         ))}
         <Labels slots={slots} labels={labels} layer={labelLayer} />
-        <CameraRig selKey={selKey} target={target} offset={offset} reduced={reduced} />
+        <ZoneLabelDeclutter zones={zoneSlots} layer={labelLayer} />
+        <CameraRig selKey={selKey} hasSelection={selected !== null} target={target} offset={offset} reduced={reduced} />
         <Picker meshes={meshes} nodes={scene.nodes} hoverEnabled={!mobile} onHover={onHover} onPick={onPick} />
       </Canvas>
       <div className={styles.film} aria-hidden="true" />

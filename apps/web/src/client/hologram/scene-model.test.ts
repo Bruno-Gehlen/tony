@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_PLANT } from '@tony/demo-model';
 import { DEMO_PROJECT, type OverviewResponse } from '@tony/shared';
 import { ctItem, overviewFixture } from '../../../test/fixtures';
-import { buildScene, frame, labelsFor, pickTarget, type SceneNode } from './scene-model';
+import { buildScene, declutterLabels, frame, labelsFor, pickTarget, shouldAutoSpin, type SceneNode } from './scene-model';
 
 function demoOverview(): OverviewResponse {
   const zones = DEMO_PROJECT.zones.map((z) => ({
@@ -100,5 +100,46 @@ describe('labelsFor', () => {
     expect(i[0]).toMatchObject({ tone: 'selected', title: 'CT-01' });
     expect(labelsFor({ selectedItemTag: 'CT-01', selectedZoneCode: 'Z3', mobile: true }, scene)).toHaveLength(1);
     expect(labelsFor({ selectedItemTag: 'CT-01', selectedZoneCode: null, mobile: true }, scene)[0]!.key).toBe('item:CT-01');
+  });
+});
+
+describe('declutterLabels', () => {
+  const box = (key: string, x: number, y: number, w = 100, h = 24) => ({ key, x, y, w, h });
+  it('rótulos que não se tocam ficam onde estão', () => {
+    const out = declutterLabels([box('a', 0, 0), box('b', 200, 0), box('c', 0, 100)], 4);
+    expect([...out.values()]).toEqual([0, 0, 0]);
+  });
+  it('sobrepostos: o de baixo fica; o de cima sobe até sair, sem trocar a ordem', () => {
+    // Visão geral da demonstração (1440×900): Z1 e Z2 se sobrepunham.
+    const z0 = box('Z0', 775, 361, 226);
+    const z1 = box('Z1', 670, 387, 143);
+    const z2 = box('Z2', 727, 403, 256);
+    const z3 = box('Z3', 927, 437, 136);
+    const out = declutterLabels([z0, z1, z2, z3], 4);
+    expect(out.get('Z3')).toBe(0);
+    expect(out.get('Z2')).toBe(0);
+    expect(out.get('Z1')).toBe(403 - 4 - 24 - 387);
+    const placed = [z0, z1, z2, z3].map((b) => ({ ...b, y: b.y + out.get(b.key)! }));
+    for (const a of placed) {
+      for (const b of placed) {
+        if (a === b) continue;
+        const overlap = a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+        expect(overlap, `${a.key} × ${b.key}`).toBe(false);
+      }
+    }
+    // A ordem vertical continua a mesma: Z0 acima de Z1, acima de Z2.
+    expect(placed[0]!.y).toBeLessThan(placed[1]!.y);
+    expect(placed[1]!.y).toBeLessThan(placed[2]!.y);
+  });
+});
+
+describe('shouldAutoSpin', () => {
+  it('gira só sem seleção, sem movimento reduzido e depois de 5 s parado', () => {
+    expect(shouldAutoSpin({ hasSelection: false, reduced: false, idleMs: 5000 })).toBe(true);
+    expect(shouldAutoSpin({ hasSelection: false, reduced: false, idleMs: 4999 })).toBe(false);
+    expect(shouldAutoSpin({ hasSelection: false, reduced: true, idleMs: 60000 })).toBe(false);
+  });
+  it('qualquer seleção para o giro, mesmo de item sem peça no modelo 3D', () => {
+    expect(shouldAutoSpin({ hasSelection: true, reduced: false, idleMs: 60000 })).toBe(false);
   });
 });
