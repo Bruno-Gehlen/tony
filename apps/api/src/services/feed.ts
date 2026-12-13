@@ -131,7 +131,8 @@ export async function upsertFeed(
     : [];
   const all = [...previous, ...newEvents];
   const summary = buildFeedSummary(all.map(toInput));
-  const lastNote = [...all].reverse().find((e) => e.entity === 'note');
+  const removedNotes = new Set(all.filter((e) => e.entity === 'note' && e.field === 'deleted').map((e) => e.entityId));
+  const lastNote = [...all].reverse().find((e) => e.entity === 'note' && e.field === 'created' && !removedNotes.has(e.entityId));
   const clientNote = lastNote ? String(lastNote.after) : null;
   const eventIds = all.map((e) => e.id);
 

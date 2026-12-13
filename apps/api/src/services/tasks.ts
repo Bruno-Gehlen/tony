@@ -51,14 +51,26 @@ export async function createTask(
   });
 }
 
-export async function updateTask(
+export function updateTask(
   app: FastifyInstance,
   user: SessionUser,
   taskId: string,
   patch: { done?: boolean; text?: string },
   opts: { revertsEventId?: number } = {},
 ): Promise<{ task: TaskRow; events: ChangeEventRow[] }> {
-  return transact(app, async (tx) => {
+  return transact(app, (tx) => applyTaskPatch(tx, app, user, taskId, patch, opts));
+}
+
+/** Versão que roda numa transação já aberta (usada também pelo desfazer e pelo restaurar). */
+export async function applyTaskPatch(
+  tx: Tx,
+  app: FastifyInstance,
+  user: SessionUser,
+  taskId: string,
+  patch: { done?: boolean; text?: string },
+  opts: { revertsEventId?: number } = {},
+): Promise<{ task: TaskRow; events: ChangeEventRow[] }> {
+  {
     const { task, projectId } = await lockTask(tx, taskId);
     const set: Partial<TaskRow> = {};
     if (patch.text !== undefined) set.text = patch.text;
@@ -80,23 +92,62 @@ export async function updateTask(
     }
     const events = await recordChanges(tx, app, user, projectId, changes, opts);
     return { task: updated!, events };
-  });
+  }
 }
 
-export async function deleteTask(
+export function deleteTask(
   app: FastifyInstance,
   user: SessionUser,
   taskId: string,
   _body: Record<string, never> = {},
 ): Promise<{ events: ChangeEventRow[] }> {
-  return transact(app, async (tx) => {
+  return transact(app, (tx) => removeTask(tx, app, user, taskId));
+}
+
+/** Apaga a tarefa numa transação já aberta (também é o desfazer de "tarefa criada"). */
+export async function removeTask(
+  tx: Tx,
+  app: FastifyInstance,
+  user: SessionUser,
+  taskId: string,
+  opts: { revertsEventId?: number } = {},
+): Promise<{ events: ChangeEventRow[] }> {
+  {
     const { task, projectId } = await lockTask(tx, taskId);
     await tx.delete(checklistTasks).where(eq(checklistTasks.id, taskId));
     const events = await recordChanges(tx, app, user, projectId, [
       { itemId: task.itemId, entity: 'task', entityId: taskId, field: 'deleted', before: { text: task.text, done: task.done, position: task.position }, after: null, meta: { taskText: task.text } },
-    ]);
+    ], opts);
     return { events };
-  });
+  }
+}
+
+/** Apaga a nota (desfazer de "nota criada"); a audiência segue a visibilidade da nota. */
+export async function removeNote(
+  tx: Tx,
+  app: FastifyInstance,
+  user: SessionUser,
+  noteId: string,
+  opts: { revertsEventId?: number } = {},
+): Promise<{ events: ChangeEventRow[] }> {
+  const [found] = await tx
+    .select({ note: itemNotes, projectId: items.projectId })
+    .from(itemNotes)
+    .innerJoin(items, eq(items.id, itemNotes.itemId))
+    .where(eq(itemNotes.id, noteId))
+    .for('update', { of: itemNotes });
+  if (!found) throw notFound();
+  const { note, projectId } = found;
+  await tx.delete(itemNotes).where(eq(itemNotes.id, noteId));
+  const events = await recordChanges(
+    tx,
+    app,
+    user,
+    projectId,
+    [{ itemId: note.itemId, entity: 'note', entityId: noteId, field: 'deleted', before: note.text, after: null, meta: { noteText: note.text } }],
+    { ...opts, audience: note.visibility === 'internal' ? 'internal' : 'all' },
+  );
+  return { events };
 }
 
 export async function createNote(

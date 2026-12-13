@@ -85,3 +85,17 @@ export const StagePatchResponse = z.object({ stage: StageOut, item: ItemSummaryO
 export const TaskResponse = z.object({ task: TaskOut, events: z.array(ChangeEventOut) });
 export const EventsResponse = z.object({ events: z.array(ChangeEventOut) });
 export const NoteResponse = z.object({ note: NoteOut, events: z.array(ChangeEventOut) });
+
+export const HistoryRowOut = z.object({
+  id: z.number(),
+  at: z.string(),
+  user: z.object({ id: z.string(), name: z.string() }),
+  entity: z.enum(['stage', 'task', 'note', 'photo']),
+  field: z.string(),
+  label: z.string(),
+  before: z.unknown(),
+  after: z.unknown(),
+  revertsEventId: z.number().nullable(),
+});
+export type HistoryRowOut = z.infer<typeof HistoryRowOut>;
+export const HistoryResponse = z.object({ history: z.array(HistoryRowOut) });

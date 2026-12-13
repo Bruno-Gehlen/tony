@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { itemStages, items } from '../db/schema.js';
 import { httpError } from '../errors.js';
+import type { Tx } from './project-data.js';
 import { recordChanges, transact, type ChangeEventRow, type ChangeInput } from './changes.js';
 
 export type StageRow = typeof itemStages.$inferSelect;
@@ -26,14 +27,26 @@ export function actualDatesFor(
   return { actualStart, actualEnd };
 }
 
-export async function updateStage(
+export function updateStage(
   app: FastifyInstance,
   user: SessionUser,
   stageId: string,
   patch: StagePatchInput,
   opts: { revertsEventId?: number } = {},
 ): Promise<{ events: ChangeEventRow[]; stage: StageRow; projectId: string }> {
-  return transact(app, async (tx) => {
+  return transact(app, (tx) => applyStagePatch(tx, app, user, stageId, patch, opts));
+}
+
+/** Versão que roda numa transação já aberta (usada também pelo desfazer e pelo restaurar). */
+export async function applyStagePatch(
+  tx: Tx,
+  app: FastifyInstance,
+  user: SessionUser,
+  stageId: string,
+  patch: StagePatchInput,
+  opts: { revertsEventId?: number } = {},
+): Promise<{ events: ChangeEventRow[]; stage: StageRow; projectId: string }> {
+  {
     const [found] = await tx
       .select({ stage: itemStages, projectId: items.projectId })
       .from(itemStages)
@@ -64,5 +77,5 @@ export async function updateStage(
     }
     const events = await recordChanges(tx, app, user, projectId, changes, opts);
     return { events, stage: updated!, projectId };
-  });
+  }
 }
