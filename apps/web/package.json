@@ -13,6 +13,7 @@
   "dependencies": {
     "@hookform/resolvers": "^7.0.0",
     "@tanstack/react-query": "^5.0.0",
+    "@tony/demo-model": "workspace:*",
     "@tony/shared": "workspace:*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
