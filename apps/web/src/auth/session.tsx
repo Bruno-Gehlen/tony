@@ -18,7 +18,8 @@ export function safeReturnPath(value: string | null | undefined): string | null 
   try {
     const url = new URL(value, 'http://x');
     if (url.origin !== 'http://x') return null;
-    return url.pathname + url.search + url.hash;
+    const path = url.pathname + url.search + url.hash;
+    return path.startsWith('//') ? null : path;
   } catch {
     return null;
   }

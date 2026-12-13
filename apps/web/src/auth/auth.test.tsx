@@ -74,6 +74,10 @@ describe('sessão e rotas por papel', () => {
     ['%2F%09%2Fevil.com'],
     ['%2F%0A%2Fevil.com'],
     ['https%3A%2F%2Fevil.com'],
+    ['%2F.%2F%2Fevil.com'],
+    ['%2F..%2F%2Fevil.com'],
+    ['%2F%252e%252e%2F%2Fevil.com'],
+    ['%2F%0D%2Fevil.com'],
   ])('voltar malicioso %s cai na home do papel', async (voltar) => {
     server.use(unauthenticated(), http.post('/api/auth/login', () => HttpResponse.json({ user: adminUser })));
     renderWithProviders(<App />, { route: `/entrar?voltar=${voltar}` });
