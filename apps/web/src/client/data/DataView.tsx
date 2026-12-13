@@ -2,14 +2,17 @@ import { useQuery } from '@tanstack/react-query';
 import type { CurveResponse } from '@tony/shared';
 import { api } from '../../lib/api';
 import { qk } from '../../lib/query-keys';
+import { FieldSchedule } from '../charts/FieldSchedule';
 import { SCurve } from '../charts/SCurve';
+import { StageFunnel } from '../charts/StageFunnel';
+import { ZoneGauges } from '../charts/ZoneGauges';
 import { useClientProject } from '../use-client-project';
 import { DataHeader } from './DataHeader';
 import { Kpis } from './Kpis';
 import { Milestones } from './Milestones';
 import styles from '../client.module.css';
 
-/** Página rolável do modo Dados. As seções abaixo dos marcos chegam nas próximas tarefas. */
+/** Página rolável do modo Dados. As seções abaixo do cronograma de campo chegam nas próximas tarefas. */
 export function DataView() {
   const { projectId, overview } = useClientProject();
   const data = overview.data!;
@@ -39,6 +42,23 @@ export function DataView() {
           <Milestones milestones={data.milestones} />
         </section>
       </div>
+      <div className={styles.gridThree}>
+        <section className={styles.card} aria-labelledby="zones-title">
+          <h2 id="zones-title" className={styles.cardTitle}>Progresso por zona</h2>
+          <p className={styles.cardSub}>realizado × planejado, o traço marca o planejado</p>
+          <ZoneGauges zones={data.zones} />
+        </section>
+        <section className={styles.card} aria-labelledby="funnel-title">
+          <h2 id="funnel-title" className={styles.cardTitle}>Equipamentos por etapa</h2>
+          <p className={styles.cardSub}>toque numa barra para ver os equipamentos</p>
+          <StageFunnel stages={data.stageFunnel} items={data.items} />
+        </section>
+      </div>
+      <section className={styles.card} aria-labelledby="field-title">
+        <h2 id="field-title" className={styles.cardTitle}>Cronograma de campo</h2>
+        <p className={styles.cardSub}>montagem e testes por zona</p>
+        <FieldSchedule zones={data.zones} schedule={data.fieldSchedule} />
+      </section>
     </div>
   );
 }

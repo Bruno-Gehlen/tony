@@ -75,4 +75,15 @@ describe('SCurve', () => {
     expect(screen.getByText('A curva aparece quando o planejamento do projeto for preenchido.')).toBeInTheDocument();
     expect(container.querySelector('svg')).toBeNull();
   });
+
+  it('lista que encolhe com o cursor ativo não derruba a página', () => {
+    const { rerender } = render(view());
+    const chart = screen.getByRole('img');
+    for (let i = 0; i < 6; i++) fireEvent.keyDown(chart, { key: 'ArrowRight' });
+    expect(screen.getByRole('status')).toHaveTextContent('15/03/2027');
+    expect(() =>
+      rerender(<SCurve points={points.slice(0, 2)} today="2026-12-13" contractDelivery="2027-03-15" />),
+    ).not.toThrow();
+    expect(screen.getByRole('status')).toHaveTextContent('26/10/2026');
+  });
 });

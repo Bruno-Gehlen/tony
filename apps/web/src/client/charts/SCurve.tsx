@@ -1,7 +1,6 @@
 import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatBR, type CurvePoint, type IsoDate } from '@tony/shared';
-import { fmtPct } from '../../lib/format';
-import { fmtPp } from '../data/Kpis';
+import { fmtPct, fmtPp } from '../../lib/format';
 import { linearScale, monthTicks, timeScale } from './scale';
 import styles from '../client.module.css';
 
@@ -66,7 +65,8 @@ export function SCurve({ points, today, contractDelivery }: Props) {
     if (p.date <= today) nowIdx = i;
   });
   const now = nowIdx >= 0 ? points[nowIdx]! : null;
-  const cur = cursor === null ? null : points[cursor]!;
+  // A lista pode encolher com o cursor ativo (nova consulta): nunca indexa além do fim.
+  const cur = cursor === null ? null : (points[Math.min(cursor, points.length - 1)] ?? null);
   const tickX = x(today);
 
   const nearest = (clientX: number, rect: DOMRect) => {

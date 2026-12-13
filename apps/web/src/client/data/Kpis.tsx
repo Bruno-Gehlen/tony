@@ -1,17 +1,10 @@
 import { useId, type ReactNode } from 'react';
 import { formatBR, type OverviewResponse } from '@tony/shared';
-import { fmtDeviation, fmtPct } from '../../lib/format';
+import { fmtDeviation, fmtPct, fmtPp } from '../../lib/format';
 import { Spark } from '../charts/Spark';
 import styles from '../client.module.css';
 
 type KpiData = OverviewResponse['kpis'];
-
-/** Desvio em pontos percentuais, sinal sempre visível: "−4 p.p.", "+2 p.p.", "0 p.p.". */
-export function fmtPp(v: number): string {
-  const n = Math.round(Math.abs(v));
-  if (n === 0) return '0 p.p.';
-  return `${v > 0 ? '+' : '−'}${n} p.p.`;
-}
 
 function fmtDaysLeft(n: number | null): string {
   if (n === null) return '—';
