@@ -97,7 +97,7 @@ export function TrackingPage() {
       )}
       {mode === 'dados' && (
         <div className={styles.dataEnter}>
-          <DataView />
+          <DataView hologramAvailable={unavailable === null} tracking={url} />
         </div>
       )}
     </div>

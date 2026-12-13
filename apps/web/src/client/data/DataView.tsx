@@ -1,21 +1,43 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import type { CurveResponse } from '@tony/shared';
+import type { CurveResponse, OverviewItem } from '@tony/shared';
 import { api } from '../../lib/api';
 import { qk } from '../../lib/query-keys';
+import { Drawer } from '../../ui/Drawer';
 import { FieldSchedule } from '../charts/FieldSchedule';
 import { SCurve } from '../charts/SCurve';
 import { StageFunnel } from '../charts/StageFunnel';
 import { ZoneGauges } from '../charts/ZoneGauges';
+import { ItemDetailPanel } from '../detail/ItemDetailPanel';
+import type { TrackingUrl } from '../tracking/use-tracking-url';
 import { useClientProject } from '../use-client-project';
 import { DataHeader } from './DataHeader';
+import { FeedDialog } from './FeedDialog';
+import { FeedList } from './FeedList';
+import { ItemsTable } from './ItemsTable';
 import { Kpis } from './Kpis';
 import { Milestones } from './Milestones';
+import { Pendings } from './Pendings';
 import styles from '../client.module.css';
 
-/** Página rolável do modo Dados. As seções abaixo do cronograma de campo chegam nas próximas tarefas. */
-export function DataView() {
+interface Props {
+  /** Holograma disponível (WebGL 2 e modelo liberado): decidido pela `TrackingPage`. */
+  hologramAvailable: boolean;
+  /** Estado da URL, o mesmo da `TrackingPage` (um só padrão de modo para a tela). */
+  tracking: TrackingUrl;
+}
+
+/** Página rolável do modo Dados (§6.2). */
+export function DataView({ hologramAvailable, tracking }: Props) {
   const { projectId, overview } = useClientProject();
   const data = overview.data!;
+  const [feedOpen, setFeedOpen] = useState(false);
+  const { itemTag, selectItem } = tracking;
+
+  // Com holograma, a linha leva até a peça; sem ele, o detalhe abre numa gaveta aqui mesmo (§3).
+  const openItem = (item: OverviewItem) =>
+    hologramAvailable ? selectItem(item.tag, { mode: 'holo' }) : selectItem(item.tag);
+  const drawerItem = !hologramAvailable && itemTag ? data.items.find((i) => i.tag === itemTag) : undefined;
   const curve = useQuery({
     queryKey: qk.curve(projectId),
     queryFn: () => api<CurveResponse>(`/api/projects/${projectId}/curve`),
@@ -59,6 +81,44 @@ export function DataView() {
         <p className={styles.cardSub}>montagem e testes por zona</p>
         <FieldSchedule zones={data.zones} schedule={data.fieldSchedule} />
       </section>
+      <section className={styles.card} aria-labelledby="items-title">
+        <h2 id="items-title" className={styles.cardTitle}>Todos os itens da usina</h2>
+        <p className={styles.cardSub}>
+          {hologramAvailable ? 'clique numa linha para ver a peça no holograma' : 'clique numa linha para ver o detalhe do item'}
+        </p>
+        <ItemsTable
+          items={data.items}
+          zones={data.zones}
+          highlightTag={itemTag}
+          hologramAvailable={hologramAvailable}
+          onOpen={openItem}
+        />
+      </section>
+      <div className={styles.gridThree}>
+        <section className={styles.card} aria-labelledby="pendings-title">
+          <h2 id="pendings-title" className={styles.cardTitle}>Pendências do cliente</h2>
+          <p className={styles.cardSub}>o que depende da prefeitura ou da concessionária para não atrasar a obra</p>
+          <Pendings pendings={data.pendings} />
+        </section>
+        <section className={styles.card} aria-labelledby="feed-title">
+          <div className={styles.cardHeadRow}>
+            <div>
+              <h2 id="feed-title" className={styles.cardTitle}>Atualizações recentes</h2>
+              <p className={styles.cardSub}>registradas pela equipe de montagem</p>
+            </div>
+            <button type="button" className={styles.linkButton} onClick={() => setFeedOpen(true)}>
+              Ver todas
+            </button>
+          </div>
+          <FeedList entries={data.feed} onPhotoError={() => void overview.refetch()} />
+        </section>
+      </div>
+      {feedOpen && <FeedDialog projectId={projectId} onClose={() => setFeedOpen(false)} />}
+      {drawerItem && (
+        <Drawer label="Detalhe do item" onClose={() => selectItem(null)}>
+          <ItemDetailPanel projectId={projectId} itemId={drawerItem.id} onClose={() => selectItem(null)} />
+        </Drawer>
+      )}
     </div>
   );
 }
