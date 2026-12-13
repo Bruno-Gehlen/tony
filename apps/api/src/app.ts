@@ -1,9 +1,12 @@
 import Fastify, { type FastifyInstance } from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
+import rateLimit from '@fastify/rate-limit';
 import { sql } from 'drizzle-orm';
+import { authPlugin } from './auth/plugin.js';
+import { authRoutes } from './auth/routes.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
-import { registerErrorHandling } from './errors.js';
+import { httpError, registerErrorHandling } from './errors.js';
 import { createLocalBus, type Bus } from './realtime/bus.js';
 
 // `mailer` e `storage` entram nas Tarefas 4 e 11.
@@ -36,6 +39,14 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     clock: deps.clock ?? (() => new Date()),
     bus: deps.bus ?? createLocalBus(),
   });
+
+  await app.register(rateLimit, {
+    global: false,
+    errorResponseBuilder: () =>
+      httpError(429, 'rate_limited', 'Muitas tentativas. Tente de novo em alguns minutos.'),
+  });
+  await app.register(authPlugin);
+  await app.register(authRoutes);
 
   app.get('/api/health', async () => {
     await deps.db.execute(sql`select 1`);

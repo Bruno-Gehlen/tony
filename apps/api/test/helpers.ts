@@ -78,3 +78,26 @@ export async function createTestContext(): Promise<TestContext> {
     },
   };
 }
+
+export const SENHA_TESTE = 'senha-de-teste-123';
+
+/** Faz login pelo endpoint real e devolve os cabeçalhos para as próximas chamadas. */
+export async function loginAs(
+  app: FastifyInstance,
+  user: { email: string },
+): Promise<Record<string, string>> {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/api/auth/login',
+    headers: { 'x-requested-with': 'tony' },
+    payload: { email: user.email, password: SENHA_TESTE },
+  });
+  if (res.statusCode !== 200) {
+    throw new Error(`loginAs falhou para ${user.email}: ${res.statusCode} ${res.body}`);
+  }
+  const raw = res.headers['set-cookie'];
+  const first = Array.isArray(raw) ? raw[0] : raw;
+  const cookie = first?.split(';')[0];
+  if (!cookie) throw new Error('loginAs: resposta sem cookie');
+  return { cookie, 'x-requested-with': 'tony' };
+}
