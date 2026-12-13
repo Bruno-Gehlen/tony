@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { OverviewResponse } from '@tony/shared';
 import { http, HttpResponse, server } from '../../../test/msw';
@@ -78,5 +78,53 @@ describe('Aba Pendências do cliente', () => {
     await user.click(within(row).getByRole('button', { name: 'Excluir' }));
     await user.click(screen.getByRole('button', { name: 'Excluir pendência' }));
     await waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', url: 'pd-soon', body: null }));
+  });
+
+  it('eco do tempo real com observação pendente não apaga o que foi digitado', async () => {
+    setup();
+    const user = userEvent.setup();
+    const { queryClient } = renderProjectTab(leaderUser, 'pendencias', { ...overviewFixture, pendings });
+    const row = (await screen.findByDisplayValue('Energia')).closest('tr')!;
+    const field = within(row).getByLabelText('Observação');
+    await user.clear(field);
+    await user.type(field, 'digitando');
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['project'] });
+      // deixa o efeito que adota o valor do servidor rodar (bem antes dos 800 ms do autosave)
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    expect(within(row).getByLabelText('Observação')).toHaveValue('digitando');
+  });
+
+  it('falha ao salvar mantém o valor, mostra o aviso e tentar de novo reenvia o mesmo PATCH', async () => {
+    setup();
+    const bodies: unknown[] = [];
+    let fail = true;
+    server.use(
+      http.patch('/api/pendings/:id', async ({ request }) => {
+        const body = (await request.json()) as { note?: string };
+        if (body.note !== 'ok') return HttpResponse.json({});
+        bodies.push(body);
+        if (fail) return HttpResponse.json({ error: { code: 'x', message: 'Sem conexão.' } }, { status: 500 });
+        return HttpResponse.json({});
+      }),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderProjectTab(leaderUser, 'pendencias', { ...overviewFixture, pendings });
+    const row = (await screen.findByDisplayValue('Energia')).closest('tr')!;
+    const field = within(row).getByLabelText('Observação');
+    await user.clear(field);
+    await user.type(field, 'ok');
+    const retry = await within(row).findByRole('button', { name: 'Não salvo · Tentar de novo' }, { timeout: 3000 });
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['project'] });
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    expect(within(row).getByLabelText('Observação')).toHaveValue('ok');
+    fail = false;
+    await user.click(retry);
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(bodies[0]).toEqual({ note: 'ok' });
   });
 });

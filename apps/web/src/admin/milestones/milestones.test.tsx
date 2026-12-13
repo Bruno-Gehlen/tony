@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, server } from '../../../test/msw';
 import { renderProjectTab } from '../../../test/panel';
@@ -80,5 +80,51 @@ describe('Aba Marcos', () => {
     expect(calls).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Excluir marco' }));
     await waitFor(() => expect(calls).toContainEqual({ method: 'DELETE', url: 'ms-2', body: null }));
+  });
+
+  it('eco do tempo real com observação pendente não apaga o que foi digitado', async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderProjectTab(leaderUser, 'marcos');
+    const row = (await screen.findByText('Montagem concluída')).closest('tr')!;
+    const field = within(row).getByLabelText('Observação');
+    await user.clear(field);
+    await user.type(field, 'digitando');
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['project'] });
+      // deixa o efeito que adota o valor do servidor rodar (bem antes dos 800 ms do autosave)
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    expect(within(row).getByLabelText('Observação')).toHaveValue('digitando');
+  });
+
+  it('falha ao salvar mantém o valor, mostra o aviso e tentar de novo reenvia o mesmo PATCH', async () => {
+    const bodies: unknown[] = [];
+    let fail = true;
+    server.use(
+      http.patch('/api/milestones/:id', async ({ request }) => {
+        const body = (await request.json()) as { note?: string };
+        if (body.note !== 'ok') return HttpResponse.json({});
+        bodies.push(body);
+        if (fail) return HttpResponse.json({ error: { code: 'x', message: 'Sem conexão.' } }, { status: 500 });
+        return HttpResponse.json({});
+      }),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderProjectTab(leaderUser, 'marcos');
+    const row = (await screen.findByText('Montagem concluída')).closest('tr')!;
+    const field = within(row).getByLabelText('Observação');
+    await user.clear(field);
+    await user.type(field, 'ok');
+    const retry = await within(row).findByRole('button', { name: 'Não salvo · Tentar de novo' }, { timeout: 3000 });
+    await act(async () => {
+      await queryClient.invalidateQueries({ queryKey: ['project'] });
+      await new Promise((r) => setTimeout(r, 100));
+    });
+    expect(within(row).getByLabelText('Observação')).toHaveValue('ok');
+    fail = false;
+    await user.click(retry);
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    expect(bodies[1]).toEqual(bodies[0]);
+    expect(bodies[0]).toEqual({ note: 'ok' });
   });
 });
