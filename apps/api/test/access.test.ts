@@ -44,6 +44,13 @@ describe('acesso a projetos', () => {
     expect(res.json().error.code).toBe('not_found');
   });
 
+  it.each(ISOLATION_ROUTES)('quem enxerga o projeto não recebe 404 em %s (controle positivo)', async (method, url, allowed) => {
+    const path = url(w);
+    expect(path).not.toContain('undefined');
+    const res = await req(w[allowed ?? 'clientUserA'], method, path, method === 'GET' ? undefined : {});
+    expect(res.statusCode, `${method} ${path} → ${res.body}`).not.toBe(404);
+  });
+
   it('líder não designado também recebe 404', async () => {
     const res = await req(w.otherLeader, 'GET', `/api/projects/${w.projectA.id}`);
     expect(res.statusCode).toBe(404);

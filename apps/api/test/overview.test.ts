@@ -191,7 +191,11 @@ describe('isolamento', () => {
       expect(res.statusCode, url).toBe(404);
       expect(res.json().error.code).toBe('not_found');
     }
-    expect((await req(w.clientUserA, 'GET', urls[0]!)).statusCode).toBe(200);
+    for (const url of urls) {
+      // controle positivo: quem enxerga o projeto recebe 200 na mesma URL (histórico exige escrita: líder)
+      const who = url.endsWith('/history') ? w.leader : w.clientUserA;
+      expect((await req(who, 'GET', url)).statusCode, url).toBe(200);
+    }
   });
 });
 
