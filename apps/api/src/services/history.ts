@@ -1,5 +1,5 @@
 import type { SessionUser } from '@tony/shared';
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, gt } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import type { FastifyInstance } from 'fastify';
 import { changeEvents, checklistTasks, itemNotes, itemStages, users } from '../db/schema.js';
@@ -119,14 +119,26 @@ export async function undoEvent(app: FastifyInstance, user: SessionUser, eventId
     if (!current.exists) {
       throw httpError(409, 'conflict', 'Este registro já foi alterado por outra pessoa. Use o histórico para restaurar.');
     }
-    if (!created && !isDeepStrictEqual(current.value, ev.after)) {
-      const [last] = await tx
-        .select({ at: changeEvents.at, name: users.name })
-        .from(changeEvents)
-        .innerJoin(users, eq(users.id, changeEvents.userId))
-        .where(and(eq(changeEvents.entityId, ev.entityId), eq(changeEvents.field, ev.field)))
-        .orderBy(desc(changeEvents.id))
-        .limit(1);
+    // Criação: qualquer evento posterior no mesmo registro (marcar, renomear) é uma mudança de outra pessoa.
+    const [later] = created
+      ? await tx
+          .select({ at: changeEvents.at, name: users.name })
+          .from(changeEvents)
+          .innerJoin(users, eq(users.id, changeEvents.userId))
+          .where(and(eq(changeEvents.entityId, ev.entityId), gt(changeEvents.id, ev.id)))
+          .orderBy(desc(changeEvents.id))
+          .limit(1)
+      : [];
+    if (later || (!created && !isDeepStrictEqual(current.value, ev.after))) {
+      const [last] = later
+        ? [later]
+        : await tx
+            .select({ at: changeEvents.at, name: users.name })
+            .from(changeEvents)
+            .innerJoin(users, eq(users.id, changeEvents.userId))
+            .where(and(eq(changeEvents.entityId, ev.entityId), eq(changeEvents.field, ev.field)))
+            .orderBy(desc(changeEvents.id))
+            .limit(1);
       throw httpError(
         409,
         'conflict',

@@ -92,6 +92,18 @@ describe('desfazer', () => {
     expect(await feed()).toHaveLength(0);
   });
 
+  it('desfazer tarefa criada que outro já marcou → 409 com o nome dele', async () => {
+    const created = await req(w.leader, 'POST', `/api/items/${itemId}/tasks`, { text: 'Tarefa marcada' });
+    const { task, events } = created.json();
+    t.clock.advance(5_000);
+    await req(w.admin, 'PATCH', `/api/tasks/${task.id}`, { done: true });
+    const res = await undo(events[0].id);
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error.code).toBe('conflict');
+    expect(res.json().error.message).toContain('Ana Admin');
+    expect(await t.db.select().from(checklistTasks).where(eq(checklistTasks.id, task.id))).toHaveLength(1);
+  });
+
   it('desfazer nota criada a apaga e tira do feed', async () => {
     const created = await req(w.leader, 'POST', `/api/items/${itemId}/notes`, { text: 'Chegou o guindaste', visibility: 'client' });
     expect(await feed()).toHaveLength(1);
