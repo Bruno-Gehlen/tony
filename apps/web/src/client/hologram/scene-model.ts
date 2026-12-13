@@ -1,0 +1,196 @@
+import { nodeBounds, type DemoNode, type Vec3 } from '@tony/demo-model';
+import type { OverviewResponse, VisualState } from '@tony/shared';
+import { fmtPct } from '../../lib/format';
+
+export interface SceneNode {
+  tag: string;
+  itemId: string | null;
+  zoneId: string | null;
+  zoneIndex: number;
+  name: string;
+  lowPick: boolean;
+  visual: VisualState | 'context';
+  percent: number | null;
+  center: Vec3;
+  radius: number;
+  anchor: Vec3;
+  node: DemoNode;
+}
+
+export interface SceneZone {
+  id: string;
+  code: string;
+  name: string;
+  index: number;
+  percent: number | null;
+  center: Vec3;
+  radius: number;
+  anchor: Vec3;
+}
+
+export interface Scene {
+  nodes: SceneNode[];
+  zones: SceneZone[];
+  itemsWithoutNode: string[];
+}
+
+interface Box {
+  min: Vec3;
+  max: Vec3;
+}
+
+const ANCHOR_LIFT = 1.2;
+
+function sphereOf(b: Box): { center: Vec3; radius: number; anchor: Vec3 } {
+  const center = { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2, z: (b.min.z + b.max.z) / 2 };
+  const radius = Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) / 2;
+  return { center, radius, anchor: { x: center.x, y: b.max.y + ANCHOR_LIFT, z: center.z } };
+}
+
+function union(boxes: Box[]): Box {
+  return {
+    min: {
+      x: Math.min(...boxes.map((b) => b.min.x)),
+      y: Math.min(...boxes.map((b) => b.min.y)),
+      z: Math.min(...boxes.map((b) => b.min.z)),
+    },
+    max: {
+      x: Math.max(...boxes.map((b) => b.max.x)),
+      y: Math.max(...boxes.map((b) => b.max.y)),
+      z: Math.max(...boxes.map((b) => b.max.z)),
+    },
+  };
+}
+
+export function buildScene(plant: readonly DemoNode[], overview: OverviewResponse): Scene {
+  const zonesSorted = [...overview.zones].sort((a, b) => a.position - b.position);
+  const zoneIndexById = new Map(zonesSorted.map((z, i) => [z.id, i]));
+  const zoneIndexByCode = new Map(zonesSorted.map((z, i) => [z.code, i]));
+  const itemByTag = new Map(overview.items.map((i) => [i.tag, i]));
+  const plantTags = new Set(plant.map((n) => n.tag));
+
+  const boxes = new Map<string, Box>();
+  const nodes: SceneNode[] = plant.map((node) => {
+    const box = nodeBounds(node);
+    boxes.set(node.tag, box);
+    const sphere = sphereOf(box);
+    const item = itemByTag.get(node.tag);
+    if (!item) {
+      return {
+        tag: node.tag,
+        itemId: null,
+        zoneId: null,
+        zoneIndex: zoneIndexByCode.get(node.zoneCode) ?? 0,
+        name: node.name,
+        lowPick: node.lowPick,
+        visual: 'context',
+        percent: null,
+        ...sphere,
+        node,
+      };
+    }
+    return {
+      tag: node.tag,
+      itemId: item.id,
+      zoneId: item.zoneId,
+      zoneIndex: zoneIndexById.get(item.zoneId) ?? 0,
+      name: item.name,
+      lowPick: node.lowPick,
+      visual: item.visual,
+      percent: item.percent,
+      ...sphere,
+      node,
+    };
+  });
+
+  const zones: SceneZone[] = [];
+  zonesSorted.forEach((z, index) => {
+    const members = nodes.filter((n) => n.zoneId === z.id);
+    if (members.length === 0) return;
+    zones.push({
+      id: z.id,
+      code: z.code,
+      name: z.name,
+      index,
+      percent: z.percent,
+      ...sphereOf(union(members.map((n) => boxes.get(n.tag)!))),
+    });
+  });
+
+  const itemsWithoutNode = overview.items.filter((i) => !plantTags.has(i.tag)).map((i) => i.id);
+  return { nodes, zones, itemsWithoutNode };
+}
+
+/** Escolhe a peça clicada: ignora contexto e prefere qualquer peça a uma `lowPick` (galpão). */
+export function pickTarget(hits: { tag: string; distance: number }[], nodes: SceneNode[]): string | null {
+  const byTag = new Map(nodes.map((n) => [n.tag, n]));
+  const valid = hits
+    .filter((h) => {
+      const n = byTag.get(h.tag);
+      return n !== undefined && n.visual !== 'context';
+    })
+    .sort((a, b) => a.distance - b.distance);
+  const solid = valid.find((h) => !byTag.get(h.tag)!.lowPick);
+  return (solid ?? valid[0])?.tag ?? null;
+}
+
+const AZIMUTH = (35 * Math.PI) / 180;
+const ELEVATION = (30 * Math.PI) / 180;
+const MARGIN = 1.15;
+
+/** Câmera que enquadra a esfera com folga, de cima e de lado. */
+export function frame(
+  target: { center: Vec3; radius: number },
+  fovDeg: number,
+  aspect: number,
+): { position: Vec3; target: Vec3 } {
+  const vHalf = (fovDeg * Math.PI) / 360;
+  const hHalf = Math.atan(Math.tan(vHalf) * aspect);
+  const dist = (target.radius * MARGIN) / Math.sin(Math.min(vHalf, hHalf));
+  const { center } = target;
+  return {
+    position: {
+      x: center.x + dist * Math.cos(ELEVATION) * Math.sin(AZIMUTH),
+      y: center.y + dist * Math.sin(ELEVATION),
+      z: center.z + dist * Math.cos(ELEVATION) * Math.cos(AZIMUTH),
+    },
+    target: { ...center },
+  };
+}
+
+export interface SceneLabel {
+  key: string;
+  anchor: Vec3;
+  title: string;
+  value: string;
+  tone: 'zone' | 'item' | 'selected';
+}
+
+export function labelsFor(
+  state: { selectedItemTag: string | null; selectedZoneCode: string | null; mobile: boolean },
+  scene: Pick<Scene, 'nodes' | 'zones'>,
+): SceneLabel[] {
+  const itemLabel = (n: SceneNode, tone: 'item' | 'selected'): SceneLabel => ({
+    key: `item:${n.tag}`,
+    anchor: n.anchor,
+    title: n.tag,
+    value: fmtPct(n.percent),
+    tone,
+  });
+  const selected = state.selectedItemTag
+    ? scene.nodes.find((n) => n.tag === state.selectedItemTag && n.itemId !== null)
+    : undefined;
+  if (selected) return [itemLabel(selected, 'selected')];
+  if (state.mobile) return [];
+  if (state.selectedZoneCode) {
+    const zone = scene.zones.find((z) => z.code === state.selectedZoneCode);
+    if (zone) return scene.nodes.filter((n) => n.zoneId === zone.id && n.itemId !== null).map((n) => itemLabel(n, 'item'));
+  }
+  return scene.zones.map((z) => ({
+    key: `zone:${z.code}`,
+    anchor: z.anchor,
+    title: `${z.code} · ${z.name.toUpperCase()}`,
+    value: fmtPct(z.percent),
+    tone: 'zone' as const,
+  }));
+}
