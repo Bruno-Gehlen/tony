@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
 import type { ItemDetailResponse, PhotoDto } from '@tony/shared';
 import { ctItem, ctStages, itemDetailFixture, overviewFixture } from '../../../test/fixtures';
@@ -110,5 +111,19 @@ describe('ItemDetailPanel', () => {
     const onClose = vi.fn();
     renderWithProviders(<ItemDetailPanel projectId={P} itemId={ctItem.id} onClose={onClose} />);
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  it('com novas tentativas ligadas, o 404 fecha o painel logo (sem esperar as tentativas)', async () => {
+    setup('missing');
+    const onClose = vi.fn();
+    // Como no app: o QueryClient tenta de novo por padrão.
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: 3 } } });
+    render(
+      <QueryClientProvider client={qc}>
+        <ItemDetailPanel projectId={P} itemId={ctItem.id} onClose={onClose} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1), { timeout: 500 });
+    qc.clear();
   });
 });

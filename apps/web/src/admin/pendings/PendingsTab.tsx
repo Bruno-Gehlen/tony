@@ -156,7 +156,7 @@ function PendingRow({ projectId, pending: p, syncedAt, onDelete }: { projectId: 
           </Badge>
           {open && p.overdue && (
             <Badge tone="bad">
-              <span aria-hidden="true">✕&nbsp;</span>vencida
+              <span aria-hidden="true">▲&nbsp;</span>vencida
             </Badge>
           )}
           {open && !p.overdue && p.dueSoon && (

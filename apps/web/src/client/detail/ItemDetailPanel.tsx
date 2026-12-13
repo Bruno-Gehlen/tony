@@ -35,6 +35,10 @@ const ORIGIN_LABEL = { factory: 'Fábrica', site: 'Obra' } as const;
 
 type Stage = OverviewItem['stages'][number];
 
+/** Erro 4xx (ex.: 404 de item excluído) não melhora tentando de novo: o painel fecha logo. */
+const retryUnlessClientError = (failures: number, err: ApiError): boolean =>
+  !(err instanceof ApiError && err.status >= 400 && err.status < 500) && failures < 3;
+
 const dm = (d: string) => formatBR(d).slice(0, 5);
 
 function stageState(s: Stage, item: OverviewItem): 'done' | 'doing' | 'todo' {
@@ -69,6 +73,7 @@ export function ItemDetailPanel({ projectId, itemId, onClose, onShowInData, onSh
     queryKey: qk.item(projectId, itemId),
     queryFn: () => api<ItemDetailResponse>(`/api/items/${itemId}`),
     staleTime: STALE_MS,
+    retry: retryUnlessClientError,
   });
   const photos = useQuery<PhotosResponse, ApiError>({
     queryKey: qk.photoList(projectId, { itemId, limit: RECENT_PHOTOS }),
