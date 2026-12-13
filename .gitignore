@@ -156,3 +156,8 @@ vite.config.ts.timestamp-*
 .nx/workspace-data
 .nx/migrate-runs
 .superpowers/
+
+# web / Playwright
+apps/web/dist
+test-results
+playwright-report
