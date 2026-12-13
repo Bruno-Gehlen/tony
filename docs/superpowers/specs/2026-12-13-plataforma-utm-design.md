@@ -278,6 +278,7 @@ Enquanto um projeto não tem modelo publicado, o holograma mostra a **usina de d
 
 ### 7.2 Cálculo do progresso (fonte única, em `packages/shared`)
 
+- **Critério dos pesos:** técnico, definido pela fábrica (decisão do usuário). O % da plataforma **não** segue o cronograma físico-financeiro nem os boletins de medição do contrato, e não deve ser apresentado como medição.
 - **Etapas padrão** (editáveis por projeto/item pelo admin):
   - Equipamento: Projeto 10 · Fabricação 35 · Transporte 5 · Montagem em campo 40 · Testes 10.
   - Obra civil: Projeto 10 · Fundação 20 · Estrutura metálica 30 · Cobertura 25 · Fechamento e piso 15.
@@ -428,7 +429,5 @@ Bibliotecas exatas dentro da stack (ex.: camera-controls vs. OrbitControls), est
 13. Planejamento em grade tipo planilha, com preenchimento por zona e importação CSV/XLSX.
 14. Histórico realizado de meses anteriores informado à mão para projetos que entram já em andamento.
 15. Cliente no celular abre no modo Dados; Holograma em tela cheia com painéis em gaveta.
-
-**Pergunta em aberto que muda §7.2:** os pesos que formam o % devem seguir o **cronograma físico-financeiro / boletins de medição** do contrato (peso = valor de cada item) ou um critério técnico interno da fábrica? Até a resposta, vale o critério técnico de §7.2.
 
 **Em aberto, sem bloquear a Fase 1:** nome e marca do produto (os esboços usam "tony · Obras" como provisório) e provedor de hospedagem.
