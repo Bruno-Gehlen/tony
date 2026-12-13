@@ -46,7 +46,19 @@ declare module 'fastify' {
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: deps.config.nodeEnv === 'test' ? false : true, forceCloseConnections: true });
+  const app = Fastify({
+    logger: deps.config.nodeEnv === 'test' ? false : true,
+    forceCloseConnections: true,
+    trustProxy: deps.config.trustProxy,
+  });
+  // JSON vazio vira "sem corpo": front que sempre manda Content-Type em DELETE/undo não recebe erro.
+  const jsonParser = app.getDefaultJsonParser('error', 'error');
+  app.removeContentTypeParser('application/json');
+  app.addContentTypeParser('application/json', { parseAs: 'string' }, (req, raw, done) => {
+    const text = typeof raw === 'string' ? raw : raw.toString('utf8');
+    if (text.trim() === '') return done(null, undefined);
+    jsonParser(req, text, done);
+  });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);

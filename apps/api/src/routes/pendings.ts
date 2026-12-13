@@ -7,6 +7,7 @@ import { loadProject, projectIdOf } from '../access/guard.js';
 import { requireUser } from '../auth/plugin.js';
 import { clientPendings } from '../db/schema.js';
 import { httpError } from '../errors.js';
+import { publishSafe } from '../realtime/bus.js';
 
 const IdParams = z.object({ id: z.string() });
 const ProjectParams = z.object({ projectId: z.string() });
@@ -22,8 +23,8 @@ const out = (p: typeof clientPendings.$inferSelect) => ({
 
 export async function pendingRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
-  const { db, bus } = app.deps;
-  const notify = (projectId: string) => bus.publish(projectId, { type: 'pendings', audience: 'all' });
+  const { db } = app.deps;
+  const notify = (projectId: string) => publishSafe(app, projectId, { type: 'pendings', audience: 'all' });
   const notFound = () => httpError(404, 'not_found', 'Não encontrado.');
 
   r.post(

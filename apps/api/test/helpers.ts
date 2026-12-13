@@ -47,6 +47,7 @@ export const testConfig: Config = {
   smtpUrl: 'smtp://localhost:1025',
   mailFrom: 'Tony <nao-responda@tony.local>',
   nodeEnv: 'test',
+  trustProxy: false,
 };
 
 export async function createTestContext(opts: { bus?: 'local' | 'pg' } = {}): Promise<TestContext> {

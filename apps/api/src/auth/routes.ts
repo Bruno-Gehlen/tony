@@ -21,15 +21,21 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     return { user: { id: row.id, orgId: row.orgId, name: row.name, email: row.email, role: row.role } };
   }
 
-  /** Consome o token, grava a senha nova e derruba as sessões antigas do usuário. */
+  /**
+   * Consome o token, grava a senha nova e derruba as sessões antigas do usuário, numa só transação:
+   * se algo falhar no meio, o link continua valendo.
+   */
   async function applyTokenPassword(body: TokenPasswordBody, purpose: 'invite' | 'reset') {
     const { db, clock } = app.deps;
-    const { userId } = await consumeToken(db, body.token, purpose, clock());
-    const [row] = await db.select().from(users).where(eq(users.id, userId));
-    if (!row || !row.active) throw httpError(400, 'invalid_token', 'Link inválido ou expirado.');
-    await db.update(users).set({ passwordHash: await hashPassword(body.password) }).where(eq(users.id, userId));
-    await deleteUserSessions(db, userId);
-    return row;
+    const passwordHash = await hashPassword(body.password);
+    return db.transaction(async (tx) => {
+      const { userId } = await consumeToken(tx, body.token, purpose, clock());
+      const [row] = await tx.select().from(users).where(eq(users.id, userId));
+      if (!row || !row.active) throw httpError(400, 'invalid_token', 'Link inválido ou expirado.');
+      await tx.update(users).set({ passwordHash }).where(eq(users.id, userId));
+      await deleteUserSessions(tx, userId);
+      return row;
+    });
   }
 
   r.post(

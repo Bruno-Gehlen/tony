@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { SessionUser } from '@tony/shared';
 import { and, eq, gt } from 'drizzle-orm';
 import type { Db } from '../db/client.js';
+import type { DbOrTx } from '../services/project-data.js';
 import { sessions, users } from '../db/schema.js';
 
 export type { SessionUser };
@@ -58,6 +59,6 @@ export async function deleteSession(db: Db, token: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.id, hashToken(token)));
 }
 
-export async function deleteUserSessions(db: Db, userId: string): Promise<void> {
+export async function deleteUserSessions(db: DbOrTx, userId: string): Promise<void> {
   await db.delete(sessions).where(eq(sessions.userId, userId));
 }

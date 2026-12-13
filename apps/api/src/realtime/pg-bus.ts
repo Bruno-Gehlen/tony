@@ -96,7 +96,12 @@ export async function createPgBus(
 
   return {
     async publish(projectId, event) {
-      await pool.query('select pg_notify($1, $2)', [CHANNEL, JSON.stringify({ projectId, event })]);
+      // Best-effort: a gravação já foi confirmada; falha no aviso não pode virar erro para o usuário.
+      try {
+        await pool.query('select pg_notify($1, $2)', [CHANNEL, JSON.stringify({ projectId, event })]);
+      } catch (err) {
+        log.error('falha ao publicar evento', err);
+      }
     },
     subscribe(projectId, fn) {
       counts.set(projectId, (counts.get(projectId) ?? 0) + 1);

@@ -3,7 +3,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { changeEvents } from '../db/schema.js';
-import type { RealtimeEvent } from '../realtime/bus.js';
+import { publishSafe, type RealtimeEvent } from '../realtime/bus.js';
 import { upsertFeed, type ChangeMeta } from './feed.js';
 import type { Tx } from './project-data.js';
 import { upsertTodaySnapshots } from './snapshots.js';
@@ -43,12 +43,8 @@ export async function transact<T>(app: FastifyInstance, fn: (tx: Tx) => Promise<
     const key = JSON.stringify([p.projectId, p.event]);
     if (seen.has(key)) continue;
     seen.add(key);
-    try {
-      await app.deps.bus.publish(p.projectId, p.event);
-    } catch (err) {
-      // a gravação já foi confirmada; falha no aviso em tempo real não pode virar erro para o usuário
-      app.log.error({ err }, 'falha ao publicar evento de tempo real');
-    }
+    // a gravação já foi confirmada; falha no aviso em tempo real não pode virar erro para o usuário
+    await publishSafe(app, p.projectId, p.event);
   }
   return result;
 }

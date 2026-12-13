@@ -40,6 +40,21 @@ function fieldsFrom(issues: ReadonlyArray<{ path: PropertyKey[]; message: string
   return fields;
 }
 
+/** Erros de cliente do próprio Fastify (corpo malformado, grande demais, tipo desconhecido). */
+const CLIENT_ERRORS: Record<number, { code: string; message: string }> = {
+  413: { code: 'too_large', message: 'Envio grande demais.' },
+  415: { code: 'unsupported_type', message: 'Tipo de conteúdo não suportado.' },
+};
+
+/** Erros do Postgres causados por valor de entrada (texto inválido, fora do intervalo, data). */
+const PG_INPUT_ERRORS = new Set(['22P02', '22003', '22007', '22008']);
+
+function pgCode(err: unknown): string | undefined {
+  const e = err as { code?: unknown; cause?: { code?: unknown } } | null;
+  const code = typeof e?.code === 'string' ? e.code : typeof e?.cause?.code === 'string' ? e.cause.code : undefined;
+  return code;
+}
+
 export function registerErrorHandling(app: FastifyInstance): void {
   app.setNotFoundHandler((_req, reply) => {
     reply.status(404).send(body('not_found', 'Não encontrado.'));
@@ -62,6 +77,16 @@ export function registerErrorHandling(app: FastifyInstance): void {
       return reply.status(400).send(body('invalid', 'Dados inválidos.', fields));
     }
     if ((err as FastifyError).validation) {
+      return reply.status(400).send(body('invalid', 'Dados inválidos.'));
+    }
+    const sc = (err as FastifyError).statusCode;
+    if (typeof sc === 'number' && sc >= 400 && sc < 500) {
+      const known = CLIENT_ERRORS[sc] ?? { code: 'invalid', message: 'Corpo da requisição inválido.' };
+      return reply.status(sc).send(body(known.code, known.message));
+    }
+    const pg = pgCode(err);
+    if (pg && PG_INPUT_ERRORS.has(pg)) {
+      req.log.warn({ err }, 'valor recusado pelo banco');
       return reply.status(400).send(body('invalid', 'Dados inválidos.'));
     }
     req.log.error({ err }, 'erro inesperado');

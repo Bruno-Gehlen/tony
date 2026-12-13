@@ -7,6 +7,7 @@ import { loadProject, projectIdOf } from '../access/guard.js';
 import { requireUser } from '../auth/plugin.js';
 import { milestones } from '../db/schema.js';
 import { httpError } from '../errors.js';
+import { publishSafe } from '../realtime/bus.js';
 
 const IdParams = z.object({ id: z.string() });
 const ProjectParams = z.object({ projectId: z.string() });
@@ -24,8 +25,8 @@ const out = (m: typeof milestones.$inferSelect) => ({
 
 export async function milestoneRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
-  const { db, bus } = app.deps;
-  const notify = (projectId: string) => bus.publish(projectId, { type: 'milestones', audience: 'all' });
+  const { db } = app.deps;
+  const notify = (projectId: string) => publishSafe(app, projectId, { type: 'milestones', audience: 'all' });
   const notFound = () => httpError(404, 'not_found', 'Não encontrado.');
 
   r.post(

@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { loadProject } from '../access/guard.js';
 import { requireUser } from '../auth/plugin.js';
 import { httpError } from '../errors.js';
+import { publishSafe } from '../realtime/bus.js';
 import { buildPlanningTemplate, parsePlanningFile } from '../export/planning-io.js';
 import { buildProjectWorkbook } from '../export/xlsx.js';
 import { buildOverview } from '../services/overview.js';
@@ -78,7 +79,7 @@ export async function spreadsheetRoutes(app: FastifyInstance): Promise<void> {
       }
       if (request.query.apply === '1') {
         await applyPlanning(app, project.id, payload);
-        await app.deps.bus.publish(project.id, { type: 'structure', audience: 'all' });
+        await publishSafe(app, project.id, { type: 'structure', audience: 'all' });
       }
       return { changes, errors };
     },

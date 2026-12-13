@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import type { AppDeps } from '../app.js';
 import type { Db } from '../db/client.js';
+import type { DbOrTx } from '../services/project-data.js';
 import { authTokens } from '../db/schema.js';
 import { httpError } from '../errors.js';
 
@@ -38,7 +39,7 @@ export async function issueToken(
 
 /** Marca o token como usado (uma única vez) e devolve o dono. */
 export async function consumeToken(
-  db: Db,
+  db: DbOrTx,
   raw: string,
   purpose: TokenPurpose,
   now: Date,

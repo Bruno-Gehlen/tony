@@ -16,6 +16,26 @@ export interface Config {
   smtpUrl: string;
   mailFrom: string;
   nodeEnv: string;
+  /** Repasse ao `trustProxy` do Fastify: false, true ou lista de IPs/CIDR do proxy. */
+  trustProxy: boolean | string;
+}
+
+/**
+ * TRUST_PROXY vazio/false: desligado; true: confia em qualquer proxy; ou lista de IPs/CIDR separada por
+ * vírgula. Contagem de saltos não é aceita: o Fastify 5 a trata como "não confiar em ninguém".
+ */
+function parseTrustProxy(v: string | undefined): boolean | string {
+  const s = (v ?? '').trim();
+  if (s === '' || s.toLowerCase() === 'false') return false;
+  if (s.toLowerCase() === 'true') return true;
+  if (/^\d+$/.test(s)) {
+    throw new Error('TRUST_PROXY: use true ou a lista de IPs/CIDR do proxy (ex.: 10.0.0.0/8), não um número de saltos.');
+  }
+  return s
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .join(',');
 }
 
 const boolString = (def: boolean) =>
@@ -38,6 +58,7 @@ const envSchema = z.object({
   SMTP_URL: z.string().default('smtp://localhost:1025'),
   MAIL_FROM: z.string().default('Tony <nao-responda@tony.local>'),
   NODE_ENV: z.string().default('development'),
+  TRUST_PROXY: z.string().optional(),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -58,5 +79,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     smtpUrl: e.SMTP_URL,
     mailFrom: e.MAIL_FROM,
     nodeEnv: e.NODE_ENV,
+    trustProxy: parseTrustProxy(e.TRUST_PROXY),
   };
 }

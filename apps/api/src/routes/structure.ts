@@ -17,6 +17,7 @@ import { loadProject, projectIdOf } from '../access/guard.js';
 import { requireUser } from '../auth/plugin.js';
 import { itemStages, items, stageTemplates, zones } from '../db/schema.js';
 import { httpError } from '../errors.js';
+import { publishSafe } from '../realtime/bus.js';
 import { applyPlanning, readPlanning } from '../services/planning.js';
 
 const IdParams = z.object({ id: z.string() });
@@ -33,8 +34,8 @@ const notFound = () => httpError(404, 'not_found', 'Não encontrado.');
 
 export async function structureRoutes(app: FastifyInstance): Promise<void> {
   const r = app.withTypeProvider<ZodTypeProvider>();
-  const { db, bus } = app.deps;
-  const notify = (projectId: string) => bus.publish(projectId, { type: 'structure', audience: 'all' });
+  const { db } = app.deps;
+  const notify = (projectId: string) => publishSafe(app, projectId, { type: 'structure', audience: 'all' });
 
   r.get('/api/stage-templates', { schema: { response: { 200: StageTemplatesResponse } } }, async (request) => {
     requireUser(request);

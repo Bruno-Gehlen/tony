@@ -158,6 +158,11 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     { ...adminOnly, schema: { params: IdParams, body: UserUpdate, response: { 200: z.object({ user: UserOut }) } } },
     async (request) => {
       if (!isUuid(request.params.id)) throw httpError(404, 'not_found', 'Não encontrado.');
+      // Só admin chega aqui e o papel não muda por esta rota: barrar a autodesativação garante
+      // que sempre reste ao menos um administrador ativo.
+      if (request.body.active === false && request.params.id === requireUser(request).id) {
+        throw httpError(400, 'self_deactivate', 'Você não pode desativar a própria conta.');
+      }
       const set = { ...request.body };
       const [u] = Object.keys(set).length
         ? await db.update(users).set(set).where(eq(users.id, request.params.id)).returning()

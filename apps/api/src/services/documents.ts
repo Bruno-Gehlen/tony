@@ -9,6 +9,7 @@ import { and, asc, eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { documents } from '../db/schema.js';
 import { httpError } from '../errors.js';
+import { publishSafe } from '../realtime/bus.js';
 
 export type DocumentRow = typeof documents.$inferSelect;
 
@@ -24,11 +25,7 @@ export const documentDto = (d: DocumentRow): DocumentDto => ({
 });
 
 async function publishDocuments(app: FastifyInstance, projectId: string): Promise<void> {
-  try {
-    await app.deps.bus.publish(projectId, { type: 'documents', audience: 'all' });
-  } catch (err) {
-    app.log.error({ err }, 'falha ao publicar evento de tempo real');
-  }
+  await publishSafe(app, projectId, { type: 'documents', audience: 'all' });
 }
 
 export async function requestDocumentUpload(
