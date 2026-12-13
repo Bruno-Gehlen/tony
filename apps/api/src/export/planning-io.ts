@@ -82,8 +82,17 @@ function parseCsv(text: string): Raw[][] {
   return rows;
 }
 
+/** UTF-8 (com ou sem BOM); o CSV padrão do Excel em pt-BR vem em Windows-1252. */
+function decodeCsv(buf: Buffer): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\uFEFF/, '');
+  } catch {
+    return new TextDecoder('windows-1252').decode(buf);
+  }
+}
+
 async function readRows(buf: Buffer, filename: string): Promise<Raw[][]> {
-  if (/\.csv$/i.test(filename)) return parseCsv(buf.toString('utf8'));
+  if (/\.csv$/i.test(filename)) return parseCsv(decodeCsv(buf));
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(buf as unknown as ArrayBuffer);
   const ws = wb.getWorksheet('Planejamento') ?? wb.worksheets[0];
@@ -143,7 +152,7 @@ export async function parsePlanningFile(buf: Buffer, filename: string, current: 
       } else weight = w;
     }
     const readDate = (raw: Raw | undefined, column: string, fallback: string | null): string | null => {
-      if (raw === undefined || blank(raw)) return null;
+      if (raw === undefined || blank(raw)) return fallback;
       const d = parseDateLoose(raw as string | number | Date);
       if (d === null) {
         fail(`data inválida em ${column}.`);

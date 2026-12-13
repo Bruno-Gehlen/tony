@@ -14,6 +14,7 @@ import { applyPlanning, readPlanning } from '../services/planning.js';
 const ProjectParams = z.object({ projectId: z.string() });
 const ImportQuery = z.object({ apply: z.enum(['0', '1']).default('0') });
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+const safe = (s: string) => s.replace(/[^A-Za-z0-9._-]/g, '_');
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export async function spreadsheetRoutes(app: FastifyInstance): Promise<void> {
@@ -27,7 +28,7 @@ export async function spreadsheetRoutes(app: FastifyInstance): Promise<void> {
     const today = todayInSaoPaulo(app.deps.clock());
     return reply
       .header('Content-Type', XLSX_TYPE)
-      .header('Content-Disposition', `attachment; filename="UTM-${overview.project.code}-${today}.xlsx"`)
+      .header('Content-Disposition', `attachment; filename="UTM-${safe(overview.project.code)}-${today}.xlsx"`)
       .send(buf);
   });
 
@@ -36,7 +37,7 @@ export async function spreadsheetRoutes(app: FastifyInstance): Promise<void> {
     const buf = await buildPlanningTemplate(await readPlanning(app, project.id));
     return reply
       .header('Content-Type', XLSX_TYPE)
-      .header('Content-Disposition', `attachment; filename="UTM-${project.code}-planejamento.xlsx"`)
+      .header('Content-Disposition', `attachment; filename="UTM-${safe(project.code)}-planejamento.xlsx"`)
       .send(buf);
   });
 
@@ -52,12 +53,18 @@ export async function spreadsheetRoutes(app: FastifyInstance): Promise<void> {
         file.file.resume();
         throw httpError(400, 'invalid_file', 'Use um arquivo .xlsx ou .csv.');
       }
-      const buf = await file.toBuffer();
-      if (file.file.truncated) throw httpError(413, 'file_too_large', 'O arquivo passa de 5 MB.');
+      let buf: Buffer;
+      try {
+        buf = await file.toBuffer();
+      } catch (err) {
+        if ((err as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw httpError(413, 'too_large', 'Arquivo maior que 5 MB.');
+        throw err;
+      }
+      const current = await readPlanning(app, project.id);
 
       let parsed;
       try {
-        parsed = await parsePlanningFile(buf, file.filename, await readPlanning(app, project.id));
+        parsed = await parsePlanningFile(buf, file.filename, current);
       } catch {
         throw httpError(400, 'invalid_file', 'Não foi possível ler o arquivo. Use o modelo baixado do sistema.');
       }

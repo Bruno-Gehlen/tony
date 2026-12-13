@@ -182,4 +182,25 @@ describe('importação do planejamento', () => {
     const res = await upload(w.leader, '?apply=0', 'plano.csv', 'Tag,Item,Etapa,Peso,Início planejado,Fim planejado\n');
     expect(res.statusCode).toBe(403);
   });
+
+  it('arquivo acima de 5 MB responde 413', async () => {
+    const res = await upload(w.admin, '?apply=0', 'plano.csv', Buffer.alloc(5 * 1024 * 1024 + 10, 'a'));
+    expect(res.statusCode).toBe(413);
+    expect(res.json().error).toMatchObject({ code: 'too_large', message: 'Arquivo maior que 5 MB.' });
+  });
+
+  it('célula em branco mantém o valor atual', async () => {
+    const csv = 'Tag,Item,Etapa,Peso,Início planejado,Fim planejado\nCT-01,x,Montagem em campo,,,\n';
+    const res = await upload(w.admin, '?apply=1', 'plano.csv', csv);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().changes).toEqual([]);
+  });
+
+  it('CSV em Windows-1252 com acentos', async () => {
+    const csv = 'Tag;Item;Etapa;Peso;Início planejado;Fim planejado\r\nCIV-01;x;Fundação;20;01/01/2027;30/01/2027\r\n';
+    const res = await upload(w.admin, '?apply=0', 'plano.csv', Buffer.from(csv, 'latin1'));
+    expect(res.statusCode).toBe(200);
+    expect(res.json().errors).toEqual([]);
+    expect(res.json().changes.length).toBeGreaterThan(0);
+  });
 });
