@@ -1,0 +1,30 @@
+:root {
+  color-scheme: dark;
+
+  --bg: #0b2016;
+  --bg2: #0d251a;
+  --card: #102c1e;
+  --card2: #153625;
+  --line: #1d4130;
+  --line2: #2a573f;
+  --text: #e6eee8;
+  --muted: #93a99b;
+  --dim: #68806f;
+  --lime: #c4ec54;
+  --plan: #7f978a;
+
+  --ok: #0aac23;
+  --warn: #fbb315;
+  --bad: #dc3c3d;
+
+  --stage-1: #586d03;
+  --stage-2: #70890b;
+  --stage-3: #88a714;
+  --stage-4: #a2c51d;
+  --stage-5: #bce426;
+  --stage-6: #d0fd20;
+
+  --font-sans: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  --label-spacing: 0.14em;
+}

@@ -30,6 +30,16 @@ O snapshot diário de progresso roda às 00:05 (America/Sao_Paulo) por pg-boss, 
 
 Depois de alterar `apps/api/src/db/schema.ts`: `pnpm --filter @tony/api drizzle-kit generate`.
 
+### Web (painel)
+
+```sh
+pnpm --filter @tony/web dev          # Vite em :5173; `/api` passa pelo proxy para :3000 (suba a API antes)
+pnpm --filter @tony/web build        # typecheck + build estático em apps/web/dist
+pnpm vitest run apps/web             # testes do front (jsdom + MSW)
+```
+
+Em desenvolvimento use `COOKIE_SECURE=false` (já no `.env.example`), senão o navegador não guarda o cookie de sessão em `http://localhost`.
+
 ### Testes
 
 Os testes da API usam um Postgres real (o banco `tony_test` é criado se não existir):
