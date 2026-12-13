@@ -2,13 +2,16 @@ export class ApiError extends Error {
   status: number;
   code: string;
   fields?: Record<string, string>;
+  /** Corpo JSON completo da resposta de erro (ex.: a importação devolve também `changes` e `errors`). */
+  body?: unknown;
 
-  constructor(status: number, code: string, message: string, fields?: Record<string, string>) {
+  constructor(status: number, code: string, message: string, fields?: Record<string, string>, body?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     if (fields) this.fields = fields;
+    if (body !== undefined) this.body = body;
   }
 }
 
@@ -55,7 +58,7 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   if (!res.ok) {
     const err = (json as { error?: { code?: string; message?: string; fields?: Record<string, string> } } | undefined)
       ?.error;
-    throw new ApiError(res.status, err?.code ?? 'error', err?.message ?? `Erro ${res.status}.`, err?.fields);
+    throw new ApiError(res.status, err?.code ?? 'error', err?.message ?? `Erro ${res.status}.`, err?.fields, json);
   }
   return json as T;
 }

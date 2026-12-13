@@ -21,6 +21,7 @@ import { Tabs } from '../../ui/Tabs';
 import { useToast } from '../../ui/Toast';
 import { AccessTab } from '../access/AccessTab';
 import { ItemsTab } from '../items/ItemsTab';
+import { PlanningTab } from '../planning/PlanningTab';
 import { PHASE_2_TEXT, Placeholder } from '../Placeholder';
 import { ProjectForm } from './ProjectForm';
 import styles from '../admin.module.css';
@@ -57,7 +58,7 @@ function TabPlaceholder({ label }: { label: string }) {
 /** As tarefas seguintes trocam cada placeholder pela aba real. */
 const TAB_ELEMENTS: Record<TabSlug, ReactNode> = {
   itens: <ItemsTab />,
-  planejamento: <TabPlaceholder label="Planejamento" />,
+  planejamento: <PlanningTab />,
   marcos: <TabPlaceholder label="Marcos" />,
   pendencias: <TabPlaceholder label="Pendências do cliente" />,
   documentos: <TabPlaceholder label="Documentos" />,
