@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { hasWebGL2 } from '../../lib/webgl';
 import { DataView } from '../data/DataView';
-import { HologramView } from '../hologram/HologramView';
 import { ModeSwitchSlot } from '../mode-slot';
 import { useClientProject } from '../use-client-project';
 import { useTrackingUrl, type TrackingMode } from './use-tracking-url';
 import styles from '../client.module.css';
+
+// Three.js e o HUD só chegam quando o holograma é mostrado pela primeira vez.
+const HologramView = lazy(() => import('../hologram/HologramView'));
 
 const NO_WEBGL = 'Seu navegador não conseguiu abrir o holograma. Mostrando os dados.';
 const NO_MODEL = 'O modelo 3D desta usina ainda não está disponível.';
@@ -33,7 +35,12 @@ export function TrackingPage() {
   const data = overview.data!;
   const url = useTrackingUrl();
 
-  const unavailable = !hasWebGL2() ? NO_WEBGL : data.project.showDemoModel === false ? NO_MODEL : null;
+  // Contexto WebGL perdido durante o uso: mesma saída de quando não há WebGL.
+  const [contextLost, setContextLost] = useState(false);
+  const onContextLost = useCallback(() => setContextLost(true), []);
+
+  const unavailable =
+    contextLost || !hasWebGL2() ? NO_WEBGL : data.project.showDemoModel === false ? NO_MODEL : null;
   const mode: TrackingMode = unavailable ? 'dados' : url.mode;
   const { setMode } = url;
 
@@ -92,7 +99,17 @@ export function TrackingPage() {
       )}
       {holoMounted && !unavailable && (
         <div className={holoClass} hidden={mode !== 'holo' && !leaving}>
-          <HologramView projectId={projectId} overview={data} active={mode === 'holo'} />
+          <section aria-label="Holograma" data-active={mode === 'holo'}>
+            <Suspense fallback={<p role="status">Carregando o holograma…</p>}>
+              <HologramView
+                projectId={projectId}
+                overview={data}
+                active={mode === 'holo'}
+                tracking={url}
+                onContextLost={onContextLost}
+              />
+            </Suspense>
+          </section>
         </div>
       )}
       {mode === 'dados' && (

@@ -1,17 +1,10 @@
 import { useId, type ReactNode } from 'react';
 import { formatBR, type OverviewResponse } from '@tony/shared';
-import { fmtDeviation, fmtPct, fmtPp } from '../../lib/format';
+import { fmtDaysLeft, fmtDeviation, fmtPct, fmtPp } from '../../lib/format';
 import { Spark } from '../charts/Spark';
 import styles from '../client.module.css';
 
 type KpiData = OverviewResponse['kpis'];
-
-function fmtDaysLeft(n: number | null): string {
-  if (n === null) return '—';
-  if (n === 1) return 'falta 1 dia';
-  if (n >= 0) return `faltam ${n} dias`;
-  return n === -1 ? 'previsão passou há 1 dia' : `previsão passou há ${-n} dias`;
-}
 
 function Kpi({ label, hero, children }: { label: string; hero?: boolean; children: ReactNode }) {
   const id = useId();
