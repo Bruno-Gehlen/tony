@@ -6,6 +6,8 @@ import { authPlugin } from './auth/plugin.js';
 import { authRoutes } from './auth/routes.js';
 import { adminRoutes } from './routes/admin.js';
 import { structureRoutes } from './routes/structure.js';
+import { milestoneRoutes } from './routes/milestones.js';
+import { pendingRoutes } from './routes/pendings.js';
 import { editingRoutes } from './routes/editing.js';
 import { historyRoutes } from './routes/history.js';
 import { fileRoutes } from './routes/files.js';
@@ -64,6 +66,8 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(authRoutes);
   await app.register(adminRoutes);
   await app.register(structureRoutes);
+  await app.register(milestoneRoutes);
+  await app.register(pendingRoutes);
   await app.register(editingRoutes);
   await app.register(historyRoutes);
   await app.register(readingRoutes);

@@ -1,7 +1,8 @@
 import { DEMO_PROJECT, type DemoProjectData } from '@tony/shared';
 import { hashPassword } from '../src/auth/passwords.js';
 import type { Db } from '../src/db/client.js';
-import { documents, organizations, users } from '../src/db/schema.js';
+import { eq } from 'drizzle-orm';
+import { clientPendings, documents, milestones, organizations, users } from '../src/db/schema.js';
 import { insertProjectData } from '../src/seed/insert.js';
 import { SENHA_TESTE } from './helpers.js';
 
@@ -18,6 +19,8 @@ export interface ProjectRef {
   stageIds: Record<string, string>;
   /** documento pronto já cadastrado no projeto */
   documentId: string;
+  milestoneId: string;
+  pendingId: string;
 }
 export interface World {
   factory: OrgRef;
@@ -102,6 +105,10 @@ export async function seedWorld(db: Db): Promise<World> {
       .returning({ id: documents.id });
     return d!.id;
   };
+  const firstId = async (table: typeof milestones | typeof clientPendings, projectId: string) => {
+    const [r] = await db.select({ id: table.id }).from(table).where(eq(table.projectId, projectId)).limit(1);
+    return r?.id ?? '';
+  };
   const docA = await mkDoc(a.projectId);
   const docB = await mkDoc(b.projectId);
 
@@ -114,7 +121,7 @@ export async function seedWorld(db: Db): Promise<World> {
     otherLeader,
     clientUserA,
     clientUserB,
-    projectA: { id: a.projectId, itemIds: a.itemIds, stageIds: a.stageIds, documentId: docA },
-    projectB: { id: b.projectId, itemIds: b.itemIds, stageIds: b.stageIds, documentId: docB },
+    projectA: { id: a.projectId, itemIds: a.itemIds, stageIds: a.stageIds, documentId: docA, milestoneId: await firstId(milestones, a.projectId), pendingId: await firstId(clientPendings, a.projectId) },
+    projectB: { id: b.projectId, itemIds: b.itemIds, stageIds: b.stageIds, documentId: docB, milestoneId: '', pendingId: '' },
   };
 }

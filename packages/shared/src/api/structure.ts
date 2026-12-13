@@ -100,3 +100,60 @@ export const PlanningPut = z.object({
   ),
 });
 export type PlanningPut = z.infer<typeof PlanningPut>;
+
+// ---- marcos e pendências do cliente ----
+export const MilestoneCreate = z.object({
+  name: z.string().trim().min(1, 'Informe o nome.'),
+  plannedDate: IsoDateSchema,
+  note: z.string().trim().optional(),
+  position: z.number().int().min(0).optional(),
+});
+export type MilestoneCreate = z.infer<typeof MilestoneCreate>;
+
+export const MilestoneUpdate = z.object({
+  name: z.string().trim().min(1, 'Informe o nome.').optional(),
+  plannedDate: IsoDateSchema.optional(),
+  position: z.number().int().min(0).optional(),
+  forecastDate: IsoDateSchema.nullable().optional(),
+  actualDate: IsoDateSchema.nullable().optional(),
+  note: z.string().trim().optional(),
+});
+export type MilestoneUpdate = z.infer<typeof MilestoneUpdate>;
+
+export const MilestoneRowOut = z.object({
+  id: z.string(),
+  name: z.string(),
+  plannedDate: z.string(),
+  forecastDate: z.string().nullable(),
+  actualDate: z.string().nullable(),
+  note: z.string(),
+  position: z.number(),
+});
+export type MilestoneRowOut = z.infer<typeof MilestoneRowOut>;
+
+export const PendingCreate = z.object({
+  title: z.string().trim().min(1, 'Informe o título.'),
+  owner: z.string().trim().min(1, 'Informe o responsável.'),
+  dueDate: IsoDateSchema,
+  note: z.string().trim().optional(),
+});
+export type PendingCreate = z.infer<typeof PendingCreate>;
+
+export const PendingUpdate = z.object({
+  title: z.string().trim().min(1, 'Informe o título.').optional(),
+  owner: z.string().trim().min(1, 'Informe o responsável.').optional(),
+  dueDate: IsoDateSchema.optional(),
+  status: z.enum(['open', 'done']).optional(),
+  note: z.string().trim().optional(),
+});
+export type PendingUpdate = z.infer<typeof PendingUpdate>;
+
+export const PendingRowOut = z.object({
+  id: z.string(),
+  title: z.string(),
+  owner: z.string(),
+  dueDate: z.string(),
+  status: z.enum(['open', 'done']),
+  note: z.string(),
+});
+export type PendingRowOut = z.infer<typeof PendingRowOut>;
