@@ -20,7 +20,7 @@ const SizeSchema = z.number({ error: 'Informe o tamanho do arquivo.' }).int('Inf
 const IsoInstant = z.iso.datetime({ offset: true, error: 'Use uma data e hora ISO 8601.' });
 
 export const PhotoUploadRequest = z.object({
-  itemId: z.string().optional(),
+  itemId: z.uuid({ error: 'Identificador inválido.' }).optional(),
   contentType: z.string().min(1, 'Informe o tipo do arquivo.'),
   size: SizeSchema,
 });
@@ -58,8 +58,8 @@ export type PhotoDto = z.infer<typeof PhotoDto>;
 export const PhotoResponse = z.object({ photo: PhotoDto });
 
 export const PhotosQuery = z.object({
-  zoneId: z.string().optional(),
-  itemId: z.string().optional(),
+  zoneId: z.uuid({ error: 'Identificador inválido.' }).optional(),
+  itemId: z.uuid({ error: 'Identificador inválido.' }).optional(),
   origin: z.enum(['factory', 'site']).optional(),
   from: IsoInstant.optional(),
   to: IsoInstant.optional(),

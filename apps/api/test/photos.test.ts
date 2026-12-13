@@ -169,6 +169,16 @@ describe('fotos', () => {
     expect(res.statusCode).toBe(403);
   });
 
+  it('ids malformados nos filtros e no pedido de URL → 400, não 500', async () => {
+    for (const q of ['itemId=abc', 'zoneId=abc']) {
+      const res = await req(w.admin, 'GET', `/api/projects/${w.projectA.id}/photos?${q}`);
+      expect(res.statusCode, q).toBe(400);
+      expect(res.json().error.code).toBe('invalid');
+    }
+    const up = await req(w.admin, 'POST', `/api/projects/${w.projectA.id}/photos/upload-url`, { itemId: 'abc', contentType: 'image/jpeg', size: 10 });
+    expect(up.statusCode).toBe(400);
+  });
+
   it('item de outro projeto → 404 ao pedir a URL', async () => {
     const res = await req(w.admin, 'POST', `/api/projects/${w.projectA.id}/photos/upload-url`, {
       itemId: w.projectB.itemIds['MR-01'],
