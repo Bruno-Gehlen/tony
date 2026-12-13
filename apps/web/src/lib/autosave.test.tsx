@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, renderHook } from '@testing-library/react';
+import { act, render, renderHook, screen } from '@testing-library/react';
 import { http, HttpResponse, server } from '../../test/msw';
 import { ApiError } from './api';
-import { undoEvents, useAutosave } from './autosave';
+import { ToastProvider } from '../ui/Toast';
+import { AutosaveGroup, isRetriable, undoEvents, useAutosave, type Autosave, type GroupEntry } from './autosave';
 
 type R = { events: { id: number }[] };
 
@@ -135,6 +136,89 @@ describe('useAutosave', () => {
     act(() => result.current.schedule(75));
     unmount();
     expect(save).toHaveBeenCalledWith(75);
+  });
+});
+
+describe('useAutosave ao desmontar', () => {
+  it('reenvia o valor que já estava em erro e mostra "Não salvo: …" se falhar de novo', async () => {
+    const err = new ApiError(400, 'validation', 'Use um valor entre 0 e 100.');
+    const save = vi.fn((_v: number) => Promise.reject(err));
+    let api: Autosave<number> | null = null;
+    function Child() {
+      api = useAutosave<number, R>(save);
+      return null;
+    }
+    const { rerender } = render(
+      <ToastProvider>
+        <Child />
+      </ToastProvider>,
+    );
+    await act(async () => api!.saveNow(75));
+    expect(api!.status).toBe('error');
+    rerender(<ToastProvider>{null}</ToastProvider>);
+    expect(save.mock.calls.map((c) => c[0])).toEqual([75, 75]);
+    await act(async () => {});
+    expect(screen.getByText('Não salvo: Use um valor entre 0 e 100.')).toBeInTheDocument();
+  });
+
+  it('falha do salvamento ao desmontar chama onLost com o erro', async () => {
+    const err = new ApiError(0, 'network', 'Sem conexão.');
+    const onLost = vi.fn();
+    const { result, unmount } = renderHook(() => useAutosave<number, R>(() => Promise.reject(err), { onLost }));
+    act(() => result.current.schedule(75));
+    unmount();
+    await vi.waitFor(() => expect(onLost).toHaveBeenCalledWith(err));
+  });
+
+  it('discard esquece o pendente: desmontar não salva', async () => {
+    const save = vi.fn(async (_v: number) => ({ events: [] }));
+    const { result, unmount } = renderHook(() => useAutosave<number, R>(save));
+    act(() => result.current.schedule(75));
+    act(() => result.current.discard());
+    expect(result.current.status).toBe('idle');
+    unmount();
+    await new Promise((r) => setTimeout(r, 900));
+    expect(save).not.toHaveBeenCalled();
+  });
+});
+
+describe('AutosaveGroup', () => {
+  const entry = (over: Partial<GroupEntry> = {}): GroupEntry => ({
+    status: 'idle',
+    error: null,
+    flush: vi.fn(async () => {}),
+    retry: vi.fn(),
+    discard: vi.fn(),
+    ...over,
+  });
+
+  it('soma o estado de entradas de qualquer tipo (ex.: a fila de fotos) e flushAll rejeita com o erro', async () => {
+    const g = new AutosaveGroup();
+    const err = new ApiError(500, 'x', 'Falha ao confirmar.');
+    g.set({}, entry({ status: 'saved' }));
+    g.set({}, entry({ status: 'saving' }));
+    expect(g.getSnapshot().status).toBe('saving');
+    g.set({}, entry({ status: 'error', error: err, flush: () => Promise.reject(err) }));
+    expect(g.getSnapshot()).toEqual({ status: 'error', error: err });
+    await expect(g.flushAll()).rejects.toBe(err);
+  });
+
+  it('discardAll descarta todas as entradas', () => {
+    const g = new AutosaveGroup();
+    const a = entry({ status: 'pending' });
+    const b = entry({ status: 'error' });
+    g.set({}, a);
+    g.set({}, b);
+    g.discardAll();
+    expect(a.discard).toHaveBeenCalled();
+    expect(b.discard).toHaveBeenCalled();
+  });
+});
+
+describe('isRetriable', () => {
+  it('rede, 408, 429 e 5xx podem ser tentados de novo; os demais 4xx não', () => {
+    for (const s of [0, 408, 429, 500, 503]) expect(isRetriable(new ApiError(s, 'x', 'x'))).toBe(true);
+    for (const s of [400, 403, 404, 409, 422]) expect(isRetriable(new ApiError(s, 'x', 'x'))).toBe(false);
   });
 });
 

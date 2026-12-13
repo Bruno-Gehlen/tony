@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useOptionalToast } from '../ui/Toast';
 import { api, ApiError } from './api';
 
 export type AutosaveStatus = 'idle' | 'pending' | 'saving' | 'saved' | 'error';
@@ -8,6 +9,8 @@ export interface AutosaveOptions {
   delayMs?: number;
   /** Chamado em todo sucesso que gerou eventos (para o aviso "Salvo · Desfazer"). */
   onSaved?: (events: { id: number }[]) => void;
+  /** Salvamento feito ao desmontar que falhou (padrão: aviso "Não salvo: …"). */
+  onLost?: (error: ApiError) => void;
 }
 
 export interface Autosave<V> {
@@ -15,21 +18,30 @@ export interface Autosave<V> {
   saveNow(v: V): void;
   flush(): Promise<void>;
   retry(): void;
+  /** Esquece o que não foi salvo (ex.: o item foi excluído). */
+  discard(): void;
   status: AutosaveStatus;
   error: ApiError | null;
 }
 
 const DEFAULT_DELAY_MS = 800;
 
-function asApiError(e: unknown): ApiError {
+export function asApiError(e: unknown): ApiError {
   if (e instanceof ApiError) return e;
   return new ApiError(0, 'error', e instanceof Error ? e.message : 'Erro ao salvar.');
+}
+
+/** Falha que pode passar tentando de novo: rede, 408, 429 e 5xx. Os demais 4xx não. */
+export function isRetriable(e: unknown): boolean {
+  if (!(e instanceof ApiError)) return true;
+  return e.status === 0 || e.status === 408 || e.status === 429 || e.status >= 500;
 }
 
 /**
  * Salvamento na hora: um salvamento por vez; o valor que chega durante um envio
  * fica guardado (só o último) e sai logo depois. Em erro, o último valor fica
- * guardado para `retry` e para `flush`. Desmontar com valor pendente salva na hora.
+ * guardado para `retry` e para `flush`. Desmontar com valor pendente (ou em erro)
+ * salva na hora; se falhar, `onLost` avisa.
  */
 export function useAutosave<V, R extends { events: { id: number }[] }>(
   save: (v: V) => Promise<R>,
@@ -42,6 +54,9 @@ export function useAutosave<V, R extends { events: { id: number }[] }>(
   onSavedRef.current = opts.onSaved;
   const delayRef = useRef(delayMs);
   delayRef.current = delayMs;
+  const toast = useOptionalToast();
+  const onLostRef = useRef<(e: ApiError) => void>(() => {});
+  onLostRef.current = opts.onLost ?? ((e) => toast?.show({ text: `Não salvo: ${e.message}`, tone: 'error' }));
 
   const [view, setView] = useState<{ status: AutosaveStatus; error: ApiError | null }>({ status: 'idle', error: null });
   const s = useRef({
@@ -52,6 +67,8 @@ export function useAutosave<V, R extends { events: { id: number }[] }>(
     status: 'idle' as AutosaveStatus,
     error: null as ApiError | null,
     mounted: true,
+    /** Muda em `discard`: o resultado de um envio anterior deixa de valer. */
+    gen: 0,
   }).current;
 
   const setStatus = useCallback(
@@ -73,15 +90,26 @@ export function useAutosave<V, R extends { events: { id: number }[] }>(
     s.pending = null;
     s.last = { v };
     setStatus('saving');
+    const gen = s.gen;
     s.inflight = (async () => {
       try {
         const res = await saveRef.current(v);
         s.inflight = null;
+        if (gen !== s.gen) {
+          // Descartado durante o envio: só segue o que chegou depois.
+          if (s.pending) run();
+          return;
+        }
         if (res.events.length > 0) onSavedRef.current?.(res.events);
         if (s.pending) run();
         else setStatus('saved');
       } catch (e) {
         s.inflight = null;
+        if (gen !== s.gen) {
+          // Descartado durante o envio: só segue o que chegou depois.
+          if (s.pending) run();
+          return;
+        }
         // O valor não salvo mais recente é o que `retry` reenvia.
         if (s.pending) {
           s.last = s.pending;
@@ -122,23 +150,43 @@ export function useAutosave<V, R extends { events: { id: number }[] }>(
     if (s.status === 'error') throw s.error;
   }, [s, run]);
 
+  const discard = useCallback(() => {
+    if (s.timer) clearTimeout(s.timer);
+    s.timer = null;
+    s.pending = null;
+    s.last = null;
+    s.gen += 1;
+    setStatus('idle');
+  }, [s, setStatus]);
+
   useEffect(() => {
     s.mounted = true;
     return () => {
       s.mounted = false;
-      if (s.pending) run();
+      if (!s.pending && s.status === 'error' && s.last) s.pending = s.last;
+      if (!s.pending) return;
+      run();
+      void (async () => {
+        while (s.inflight) await s.inflight;
+        if (s.status === 'error' && s.error) onLostRef.current(s.error);
+      })();
     };
   }, [s, run]);
 
-  // Participa do grupo (gaveta), se houver um.
+  useGroupEntry({ status: view.status, error: view.error, flush, retry, discard });
+
+  return { schedule, saveNow, flush, retry, discard, status: view.status, error: view.error };
+}
+
+/** Registra uma entrada no grupo da tela (a gaveta), se houver um. */
+export function useGroupEntry(entry: GroupEntry): void {
   const group = useContext(AutosaveGroupContext);
   const key = useRef({}).current;
+  const { status, error, flush, retry, discard } = entry;
   useEffect(() => {
-    group?.set(key, { status: view.status, error: view.error, flush, retry });
-  }, [group, key, view, flush, retry]);
+    group?.set(key, { status, error, flush, retry, discard });
+  }, [group, key, status, error, flush, retry, discard]);
   useEffect(() => () => group?.delete(key), [group, key]);
-
-  return { schedule, saveNow, flush, retry, status: view.status, error: view.error };
 }
 
 /** Desfaz os eventos em ordem inversa; no primeiro erro (409/403) para e lança o `ApiError`. */
@@ -148,11 +196,13 @@ export async function undoEvents(ids: number[]): Promise<void> {
   }
 }
 
-interface GroupEntry {
+export interface GroupEntry {
   status: AutosaveStatus;
   error: ApiError | null;
+  /** Salva o que estiver pendente (ou em erro); rejeita se falhar. */
   flush(): Promise<void>;
   retry(): void;
+  discard(): void;
 }
 
 export interface GroupSnapshot {
@@ -161,8 +211,8 @@ export interface GroupSnapshot {
 }
 
 /**
- * Reúne os autosaves de uma tela (a gaveta do item): estado somado para um único
- * indicador, `flushAll` antes de fechar ou trocar de item e `retryAll`.
+ * Reúne os autosaves de uma tela (a gaveta do item) e a fila de fotos: estado somado
+ * para um único indicador, `flushAll` antes de sair, `retryAll` e `discardAll`.
  */
 export class AutosaveGroup {
   private entries = new Map<object, GroupEntry>();
@@ -194,6 +244,11 @@ export class AutosaveGroup {
 
   retryAll = (): void => {
     for (const e of this.entries.values()) if (e.status === 'error') e.retry();
+  };
+
+  /** Esquece tudo o que não foi salvo (o item foi excluído). */
+  discardAll = (): void => {
+    for (const e of this.entries.values()) e.discard();
   };
 
   private emit(): void {

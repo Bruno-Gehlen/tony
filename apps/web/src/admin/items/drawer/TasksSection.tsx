@@ -107,8 +107,13 @@ function TodoRow({ task, syncedAt, onSaved, refresh }: RowProps & { task: Tasks[
 
   const busyRef = useRef(false);
   busyRef.current = textAuto.status === 'pending' || textAuto.status === 'saving' || textAuto.status === 'error';
+  const textRef = useRef(text);
+  textRef.current = text;
+  const focused = useRef(false);
+  // Eco do servidor: não mexe no campo em uso nem quando só difere por espaços nas pontas (o servidor guarda sem eles).
   useEffect(() => {
-    if (!busyRef.current) setText(task.text);
+    if (busyRef.current || focused.current || textRef.current.trim() === task.text) return;
+    setText(task.text);
   }, [syncedAt, task.text]);
 
   const remove = useMutation({
@@ -122,15 +127,17 @@ function TodoRow({ task, syncedAt, onSaved, refresh }: RowProps & { task: Tasks[
 
   return (
     <li className={styles.task}>
-      <input
-        type="checkbox"
-        aria-label={`Concluir: ${task.text}`}
-        checked={checked}
-        onChange={(e) => {
-          setChecked(e.target.checked);
-          doneAuto.saveNow(e.target.checked);
-        }}
-      />
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          aria-label={`Concluir: ${task.text}`}
+          checked={checked}
+          onChange={(e) => {
+            setChecked(e.target.checked);
+            doneAuto.saveNow(e.target.checked);
+          }}
+        />
+      </label>
       <input
         className={styles.taskText}
         aria-label={`Texto da tarefa: ${task.text}`}
@@ -139,7 +146,11 @@ function TodoRow({ task, syncedAt, onSaved, refresh }: RowProps & { task: Tasks[
           setText(e.target.value);
           if (e.target.value.trim()) textAuto.schedule(e.target.value.trim());
         }}
+        onFocus={() => {
+          focused.current = true;
+        }}
         onBlur={() => {
+          focused.current = false;
           if (!text.trim()) setText(task.text);
         }}
       />
@@ -178,15 +189,17 @@ function DoneRow({ task, onSaved, refresh }: RowProps & { task: Tasks['done'][nu
 
   return (
     <li className={styles.task}>
-      <input
-        type="checkbox"
-        aria-label={`Reabrir: ${task.text}`}
-        checked={checked}
-        onChange={(e) => {
-          setChecked(e.target.checked);
-          auto.saveNow(e.target.checked);
-        }}
-      />
+      <label className={styles.check}>
+        <input
+          type="checkbox"
+          aria-label={`Reabrir: ${task.text}`}
+          checked={checked}
+          onChange={(e) => {
+            setChecked(e.target.checked);
+            auto.saveNow(e.target.checked);
+          }}
+        />
+      </label>
       <span className={styles.taskDone}>
         <span>{task.text}</span>
         {meta && <span className={styles.hint}>{meta}</span>}

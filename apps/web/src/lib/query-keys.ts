@@ -7,6 +7,7 @@ export const qk = {
   item: (id: string, itemId: string) => ['project', id, 'item', itemId] as const,
   history: (id: string, itemId: string) => ['project', id, 'item', itemId, 'history'] as const,
   planning: (id: string) => ['project', id, 'planning'] as const,
+  baseline: (id: string) => ['project', id, 'baseline'] as const,
   photos: (id: string, itemId?: string) =>
     (itemId ? ['project', id, 'photos', itemId] : ['project', id, 'photos']) as readonly string[],
   documents: (id: string) => ['project', id, 'documents'] as const,

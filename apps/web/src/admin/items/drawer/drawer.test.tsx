@@ -39,6 +39,7 @@ function setup(initial: ItemDetailResponse = itemDetailFixture) {
     http.get('/api/auth/me', () => HttpResponse.json({ user: leaderUser })),
     http.get('/api/projects/:id', () => HttpResponse.json(projectDetail)),
     http.get('/api/projects/:id/overview', () => HttpResponse.json(overviewFixture)),
+    http.get('/api/projects/:id/photos', () => HttpResponse.json({ photos: [], nextBefore: null })),
     http.get('/api/items/:id', () => {
       state.itemGets += 1;
       return HttpResponse.json(state.detail);
@@ -161,15 +162,63 @@ describe('Gaveta do item', () => {
     await waitFor(() => expect(slider()).toHaveValue('65'));
   });
 
+  it('falha ao recarregar o item mantém a gaveta com o conteúdo e mostra o aviso', async () => {
+    const { state } = setup();
+    await openDrawer();
+    const before = state.itemGets;
+    server.use(
+      http.get('/api/items/:id', () => {
+        state.itemGets += 1;
+        return HttpResponse.error();
+      }),
+    );
+    FakeEventSource.last.emit('change', { type: 'item', itemId: ITEM });
+    await waitFor(() => expect(state.itemGets).toBeGreaterThan(before));
+    expect(await within(drawer()).findByText('Sem conexão — dados podem estar desatualizados')).toBeInTheDocument();
+    expect(slider()).toHaveValue('60');
+    expect(within(drawer()).getByLabelText('Total do item')).toHaveTextContent('74%');
+  });
+
+  it('dado velho que chega depois de um salvamento não volta o valor', async () => {
+    const { state, stagePatches } = setup();
+    await openDrawer();
+    // Uma atualização pelo tempo real sai com o 60 de antes e demora a voltar.
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    let slow = true;
+    server.use(
+      http.get('/api/items/:id', async () => {
+        state.itemGets += 1;
+        const snapshot = clone(state.detail);
+        if (slow) {
+          slow = false;
+          await gate;
+        }
+        return HttpResponse.json(snapshot);
+      }),
+    );
+    const before = state.itemGets;
+    FakeEventSource.last.emit('change', { type: 'item', itemId: ITEM });
+    await waitFor(() => expect(state.itemGets).toBe(before + 1));
+
+    fireEvent.change(slider(), { target: { value: '75' } });
+    await waitFor(() => expect(stagePatches).toEqual([{ percent: 75 }]), { timeout: 2000 });
+    await waitFor(() => expect(within(drawer()).getByText('Salvo')).toBeInTheDocument());
+    release();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(slider()).toHaveValue('75');
+  });
+
   it('falha de rede mostra "Não salvo · Tentar de novo" e tentar de novo reenvia 75', async () => {
     const user = userEvent.setup();
-    const { stagePatches } = setup();
+    const { state, stagePatches } = setup();
     await openDrawer();
     let fail = true;
     server.use(
       http.patch('/api/stages/:id', async ({ request }) => {
         stagePatches.push(await request.json());
         if (fail) return HttpResponse.error();
+        state.detail.item.stages[3]!.percent = 75;
         return HttpResponse.json(stageResponse({ ...itemDetailFixture.item.stages[3]!, percent: 75 }, 80, []));
       }),
     );
@@ -289,6 +338,46 @@ describe('Gaveta do item', () => {
     await waitFor(() => expect(within(done).getByText('Escada de acesso')).toBeInTheDocument());
     expect(within(done).getAllByText('por Líder Demo · 13/12/2026').length).toBeGreaterThan(0);
     expect(within(todo).queryByRole('checkbox', { name: 'Concluir: Escada de acesso' })).not.toBeInTheDocument();
+  });
+
+  it('espaço no fim do texto da tarefa sobrevive ao eco do servidor', async () => {
+    const user = userEvent.setup();
+    const { state } = setup();
+    await openDrawer();
+    const patches: unknown[] = [];
+    server.use(
+      http.patch('/api/tasks/:id', async ({ request, params }) => {
+        const body = (await request.json()) as { text: string };
+        patches.push(body);
+        const t = state.detail.tasks.todo.find((x) => x.id === params.id)!;
+        t.text = body.text;
+        return HttpResponse.json({ task: { id: t.id, itemId: ITEM, text: t.text, done: false, doneAt: null, position: 3 }, events: [] });
+      }),
+    );
+    const field = screen.getByRole('textbox', { name: 'Texto da tarefa: Escada de acesso' });
+    await user.type(field, ' ');
+    await waitFor(() => expect(patches).toEqual([{ text: 'Escada de acesso' }]), { timeout: 2000 });
+    const gets = state.itemGets;
+    FakeEventSource.last.emit('change', { type: 'item', itemId: ITEM });
+    await waitFor(() => expect(state.itemGets).toBeGreaterThan(gets));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(field).toHaveValue('Escada de acesso ');
+    // Fora do campo também: o servidor tem o mesmo texto sem o espaço.
+    await user.tab();
+    FakeEventSource.last.emit('change', { type: 'item', itemId: ITEM });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(field).toHaveValue('Escada de acesso ');
+    await user.type(field, 'x');
+    expect(field).toHaveValue('Escada de acesso x');
+  });
+
+  it('a caixa de marcar tarefa fica dentro de um rótulo de toque (≥ 44 px)', async () => {
+    setup();
+    await openDrawer();
+    const box = screen.getByRole('checkbox', { name: 'Concluir: Escada de acesso' });
+    expect(box.closest('label')).not.toBeNull();
+    const reopen = screen.getByRole('checkbox', { name: 'Reabrir: Esteira de catação posicionada' });
+    expect(reopen.closest('label')).not.toBeNull();
   });
 
   it('Enter em Nova tarefa cria a tarefa', async () => {

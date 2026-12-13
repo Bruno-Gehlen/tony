@@ -7,6 +7,7 @@ import { fmtPct } from '../../../lib/format';
 import { qk } from '../../../lib/query-keys';
 import { Button } from '../../../ui/Button';
 import { Drawer } from '../../../ui/Drawer';
+import { StaleNotice } from '../../../ui/StaleNotice';
 import { SaveIndicator } from '../../../ui/SaveIndicator';
 import { useToast } from '../../../ui/Toast';
 import type { OverviewZone } from '../ItemsTab';
@@ -60,9 +61,14 @@ interface Props {
   zones: OverviewZone[];
   group: AutosaveGroup;
   onClose(): void;
+  /** Item excluído: fecha sem salvar o que estiver pendente. */
+  onDeleted(): void;
+  /** Sair falhou com um erro que não passa tentando de novo. */
+  stuck: ApiError | null;
+  onDiscard(): void;
 }
 
-export function ItemDrawer({ projectId, itemId, zones, group, onClose }: Props) {
+export function ItemDrawer({ projectId, itemId, zones, group, onClose, onDeleted, stuck, onDiscard }: Props) {
   const q = useQuery({
     queryKey: qk.item(projectId, itemId),
     queryFn: () => api<ItemDetailResponse>(`/api/items/${itemId}`),
@@ -81,13 +87,14 @@ export function ItemDrawer({ projectId, itemId, zones, group, onClose }: Props) 
 
   let body;
   if (q.isLoading) body = <p role="status">Carregando…</p>;
-  else if (q.error) {
+  else if (q.error && !q.data) {
     body = <p role="alert">{q.error instanceof ApiError && q.error.status === 404 ? 'Item não encontrado.' : q.error.message}</p>;
   } else if (q.data && item) {
     body = (
       <>
         <StagesSection
           projectId={projectId}
+          itemId={itemId}
           stages={item.stages}
           syncedAt={q.dataUpdatedAt}
           onSaved={onSaved}
@@ -131,11 +138,20 @@ export function ItemDrawer({ projectId, itemId, zones, group, onClose }: Props) 
           </span>
           <SaveIndicator status={save.status} error={save.error} onRetry={group.retryAll} />
         </div>
+        {stuck && save.status === 'error' && (
+          <div role="alert" className={styles.stuck}>
+            <span>{`Não foi possível salvar: ${stuck.message}`}</span>
+            <Button variant="ghost" onClick={onDiscard}>
+              Descartar e fechar
+            </Button>
+          </div>
+        )}
+        {q.error && q.data && <StaleNotice />}
       </header>
       <div className={styles.body}>{body}</div>
       {dialog === 'edit' && item && <ItemDialog projectId={projectId} zones={zones} item={item} onClose={() => setDialog(null)} />}
       {dialog === 'delete' && item && (
-        <DeleteItemDialog projectId={projectId} item={item} onClose={() => setDialog(null)} onDeleted={onClose} />
+        <DeleteItemDialog projectId={projectId} item={item} onClose={() => setDialog(null)} onDeleted={onDeleted} />
       )}
     </Drawer>
   );

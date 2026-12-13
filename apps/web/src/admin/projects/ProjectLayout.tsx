@@ -18,6 +18,7 @@ import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Tabs } from '../../ui/Tabs';
+import { StaleNotice } from '../../ui/StaleNotice';
 import { useToast } from '../../ui/Toast';
 import { AccessTab } from '../access/AccessTab';
 import { DocumentsTab } from '../documents/DocumentsTab';
@@ -111,7 +112,9 @@ export function ProjectLayout() {
       </div>
     );
   }
-  if (q.error) return <p role="alert">{q.error.message}</p>;
+  // Mesmo com dados na tela, 404/403 numa atualização valem: o projeto sumiu ou o acesso saiu.
+  if (q.error instanceof ApiError && q.error.status === 403) return <NoAccess />;
+  if (q.error && !q.data) return <p role="alert">{q.error.message}</p>;
   if (!q.data || !user) return null;
 
   const { project, zones, leaders, accessOrgs } = q.data;
@@ -134,6 +137,7 @@ export function ProjectLayout() {
           )}
         </div>
       </header>
+      {q.error && <StaleNotice />}
       <div className={styles.projectActions}>
         {canAdmin && (
           <Button variant="ghost" onClick={() => setEditing(true)}>

@@ -1,12 +1,13 @@
 import { File as NodeFile } from 'node:buffer';
 import { describe, expect, it } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { PlanningItem, PlanningResponse } from '@tony/shared';
+import type { BaselineResponse, PlanningItem, PlanningResponse } from '@tony/shared';
 import { renderWithDataRouter } from '../../../test/render';
 import { http, HttpResponse, server } from '../../../test/msw';
 import { adminUser } from '../../../test/fixtures';
 import { P, projectDetail } from '../../../test/panel';
+import { qk } from '../../lib/query-keys';
 
 const names = ['Projeto', 'Fabricação', 'Transporte', 'Montagem em campo', 'Testes'];
 const weights = [10, 35, 5, 40, 10];
@@ -38,13 +39,14 @@ const planning: PlanningResponse = {
   ],
 };
 
-function setup(initial: PlanningResponse = planning) {
+function setup(initial: PlanningResponse = planning, baseline: BaselineResponse = { months: [] }) {
   let data = initial;
   const puts: { items: { itemId: string; stages: PlanningItem['stages'] }[] }[] = [];
   server.use(
     http.get('/api/auth/me', () => HttpResponse.json({ user: adminUser })),
     http.get('/api/projects/:id', () => HttpResponse.json(projectDetail)),
     http.get('/api/projects/:id/planning', () => HttpResponse.json(data)),
+    http.get('/api/projects/:id/baseline', () => HttpResponse.json(baseline)),
     http.put('/api/projects/:id/planning', async ({ request }) => {
       const put = (await request.json()) as (typeof puts)[number];
       puts.push(put);
@@ -123,6 +125,29 @@ describe('Planejamento', () => {
     await user.click(screen.getByRole('link', { name: 'Marcos' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair mesmo assim' }));
     expect(await screen.findByRole('heading', { name: 'Marcos' })).toBeInTheDocument();
+  });
+
+  it('falha ao recarregar mantém o rascunho na tela, com aviso', async () => {
+    const { queryClient } = setup();
+    fireEvent.change(await screen.findByLabelText('CT-02 · Projeto · fim'), { target: { value: '2026-10-20' } });
+    server.use(http.get('/api/projects/:id/planning', () => HttpResponse.error()));
+    await act(() => queryClient.refetchQueries({ queryKey: qk.planning(P) }));
+    expect(await screen.findByText('Sem conexão — dados podem estar desatualizados')).toBeInTheDocument();
+    expect(screen.getByLabelText('CT-02 · Projeto · fim')).toHaveValue('2026-10-20');
+    expect(saveButton()).toBeEnabled();
+  });
+
+  it('falha ao recarregar o projeto mantém as abas; 404 depois mostra "Projeto não encontrado."', async () => {
+    const { queryClient } = setup();
+    await screen.findByLabelText('CT-02 · Projeto · fim');
+    server.use(http.get('/api/projects/:id', () => HttpResponse.error()));
+    await act(() => queryClient.refetchQueries({ queryKey: qk.project(P), exact: true }));
+    expect(await screen.findByText('Sem conexão — dados podem estar desatualizados')).toBeInTheDocument();
+    expect(screen.getByLabelText('CT-02 · Projeto · fim')).toBeInTheDocument();
+
+    server.use(http.get('/api/projects/:id', () => HttpResponse.json({ error: { code: 'not_found', message: 'Não encontrado.' } }, { status: 404 })));
+    await act(() => queryClient.refetchQueries({ queryKey: qk.project(P), exact: true }));
+    expect(await screen.findByText('Projeto não encontrado.')).toBeInTheDocument();
   });
 
   it('sem mudanças, trocar de aba não pergunta nada', async () => {
@@ -226,6 +251,55 @@ describe('Planejamento', () => {
   });
 
   describe('histórico anterior à plataforma', () => {
+    it('carrega os meses já salvos e salva a lista inteira (sem apagar os anteriores)', async () => {
+      const user = userEvent.setup();
+      let body: unknown;
+      server.use(
+        http.put('/api/projects/:id/baseline', async ({ request }) => {
+          body = await request.json();
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      setup(planning, { months: [{ month: '2026-07', percent: 10 }, { month: '2026-08', percent: 22.5 }] });
+      expect(await screen.findByLabelText('Mês 1')).toHaveValue('2026-07');
+      expect(screen.getByLabelText('% realizado do mês 2')).toHaveValue(22.5);
+      await user.click(screen.getByRole('button', { name: 'Adicionar mês' }));
+      fireEvent.change(screen.getByLabelText('Mês 3'), { target: { value: '2026-09' } });
+      fireEvent.change(screen.getByLabelText('% realizado do mês 3'), { target: { value: '35' } });
+      await user.click(screen.getByRole('button', { name: 'Salvar histórico' }));
+      await waitFor(() =>
+        expect(body).toEqual({
+          months: [
+            { month: '2026-07', percent: 10 },
+            { month: '2026-08', percent: 22.5 },
+            { month: '2026-09', percent: 35 },
+          ],
+        }),
+      );
+    });
+
+    it('remover todos os meses e salvar pede confirmação e envia lista vazia', async () => {
+      const user = userEvent.setup();
+      const bodies: unknown[] = [];
+      server.use(
+        http.put('/api/projects/:id/baseline', async ({ request }) => {
+          bodies.push(await request.json());
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      setup(planning, { months: [{ month: '2026-07', percent: 10 }] });
+      await screen.findByLabelText('Mês 1');
+      await user.click(screen.getByRole('button', { name: 'Remover mês 1' }));
+      await user.click(screen.getByRole('button', { name: 'Salvar histórico' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('Apagar todo o histórico informado?')).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+      expect(bodies).toEqual([]);
+      await user.click(screen.getByRole('button', { name: 'Salvar histórico' }));
+      await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apagar' }));
+      await waitFor(() => expect(bodies).toEqual([{ months: [] }]));
+    });
+
     it('adiciona meses e salva com PUT baseline', async () => {
       const user = userEvent.setup();
       let body: unknown;

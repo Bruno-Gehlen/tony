@@ -15,6 +15,7 @@ type ItemSummary = StageResult['item'];
 
 interface Props {
   projectId: string;
+  itemId: string;
   stages: OverviewStage[];
   /** `dataUpdatedAt` da consulta do item: marca a chegada de dado novo do servidor. */
   syncedAt: number;
@@ -22,7 +23,7 @@ interface Props {
   onItem(item: ItemSummary): void;
 }
 
-export function StagesSection({ projectId, stages, syncedAt, onSaved, onItem }: Props) {
+export function StagesSection({ projectId, itemId, stages, syncedAt, onSaved, onItem }: Props) {
   const sorted = [...stages].sort((a, b) => a.position - b.position);
   const plannedEnd = sorted.at(-1)?.plannedEnd ?? null;
   return (
@@ -31,7 +32,7 @@ export function StagesSection({ projectId, stages, syncedAt, onSaved, onItem }: 
         Etapas
       </h3>
       {sorted.map((s) => (
-        <StageRow key={s.id} projectId={projectId} stage={s} syncedAt={syncedAt} onSaved={onSaved} onItem={onItem} />
+        <StageRow key={s.id} projectId={projectId} itemId={itemId} stage={s} syncedAt={syncedAt} onSaved={onSaved} onItem={onItem} />
       ))}
       {plannedEnd && <p className={styles.hint}>{`Planejado: ${formatBR(plannedEnd)}`}</p>}
     </section>
@@ -40,7 +41,7 @@ export function StagesSection({ projectId, stages, syncedAt, onSaved, onItem }: 
 
 const isValidPercent = (n: number) => Number.isInteger(n) && n >= 0 && n <= 100;
 
-function StageRow({ projectId, stage, syncedAt, onSaved, onItem }: Omit<Props, 'stages'> & { stage: OverviewStage }) {
+function StageRow({ projectId, itemId, stage, syncedAt, onSaved, onItem }: Omit<Props, 'stages'> & { stage: OverviewStage }) {
   const qc = useQueryClient();
   // Só os campos mexidos vão no PATCH; saem daqui quando o servidor confirma aquele valor.
   const dirty = useRef<StagePatch>({});
@@ -51,6 +52,8 @@ function StageRow({ projectId, stage, syncedAt, onSaved, onItem }: Omit<Props, '
         if (dirty.current[k] === patch[k]) delete dirty.current[k];
       }
       onItem(res.item);
+      // Também o item: cancela uma atualização em andamento com o valor de antes e evita reabrir com % velho.
+      void qc.invalidateQueries({ queryKey: qk.item(projectId, itemId) });
       void qc.invalidateQueries({ queryKey: qk.overview(projectId) });
       return res;
     },

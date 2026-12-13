@@ -8,6 +8,7 @@ import { useIsMobile } from '../../lib/use-media';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Field } from '../../ui/Field';
+import { StaleNotice } from '../../ui/StaleNotice';
 import { useToast } from '../../ui/Toast';
 import ui from '../../ui/ui.module.css';
 import adminStyles from '../admin.module.css';
@@ -124,7 +125,7 @@ export function PlanningTab() {
   }
 
   if (q.isLoading) return <p role="status">Carregando…</p>;
-  if (q.error) return <p role="alert">{q.error.message}</p>;
+  if (q.error && !data) return <p role="alert">{q.error.message}</p>;
   if (!data || !draft) return null;
 
   const problemIds = new Set(problems.map((p) => p.itemId));
@@ -136,6 +137,7 @@ export function PlanningTab() {
 
   return (
     <div>
+      {q.error && <StaleNotice />}
       {mobile && <p className={styles.notice}>O planejamento é feito no computador.</p>}
 
       {!mobile && (

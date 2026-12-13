@@ -66,3 +66,8 @@ export function useToast(): ToastApi {
   if (!ctx) throw new Error('useToast fora do ToastProvider');
   return ctx;
 }
+
+/** Para código que roda também sem o provedor (ex.: testes de hooks). */
+export function useOptionalToast(): ToastApi | null {
+  return useContext(Ctx);
+}

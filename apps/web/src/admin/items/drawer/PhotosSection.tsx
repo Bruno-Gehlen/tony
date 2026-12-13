@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { PHOTO_CONTENT_TYPES, PHOTO_MAX_BYTES, type PhotoDto, type PhotosResponse } from '@tony/shared';
 import { api, ApiError, uploadToStorage } from '../../../lib/api';
+import { asApiError, useGroupEntry, type AutosaveStatus } from '../../../lib/autosave';
 import { fmtBytes } from '../../../lib/format';
 import { qk } from '../../../lib/query-keys';
 import { useIsMobile } from '../../../lib/use-media';
@@ -22,7 +23,7 @@ interface Entry {
   caption: string;
   status: Status;
   progress: number;
-  error: string | null;
+  error: ApiError | null;
   /** Preenchidos conforme o envio avança: permitem refazer só o `confirm`. */
   photoId: string | null;
   uploaded: boolean;
@@ -53,7 +54,8 @@ export function PhotosSection({ projectId, itemId }: Props) {
   const [deleting, setDeleting] = useState<PhotoDto | null>(null);
   const [dragging, setDragging] = useState(false);
   const ref = useRef<Entry[]>([]);
-  const running = useRef(false);
+  /** O lote em andamento (um envio por vez), para `flush` esperar. */
+  const running = useRef<Promise<void> | null>(null);
   const counter = useRef(0);
   const input = useRef<HTMLInputElement>(null);
 
@@ -103,22 +105,25 @@ export function PhotosSection({ projectId, itemId }: Props) {
       remove(entry.id);
       refreshPhotos();
     } catch (e) {
-      update(entry.id, { status: 'error', error: e instanceof Error ? e.message : 'Não foi possível enviar a foto.' });
+      update(entry.id, { status: 'error', error: e instanceof Error ? asApiError(e) : new ApiError(0, 'error', 'Não foi possível enviar a foto.') });
     }
   }
 
   /** Um envio por vez; uma falha não para o lote. */
   async function pump() {
-    if (running.current) return;
-    running.current = true;
-    try {
+    if (running.current) return running.current;
+    const batch = (async () => {
       for (;;) {
         const next = ref.current.find((e) => e.status === 'queued');
         if (!next) break;
         await process(next);
       }
+    })();
+    running.current = batch;
+    try {
+      await batch;
     } finally {
-      running.current = false;
+      if (running.current === batch) running.current = null;
     }
   }
 
@@ -143,6 +148,27 @@ export function PhotosSection({ projectId, itemId }: Props) {
     update(id, { status: 'queued', error: null });
     void pump();
   };
+
+  // A fila faz parte do grupo da gaveta: sair espera os envios e não sai com foto falhada.
+  const failed = entries.find((e) => e.status === 'error');
+  const queueStatus: AutosaveStatus = failed ? 'error' : entries.length > 0 ? 'saving' : 'idle';
+  useGroupEntry({
+    status: queueStatus,
+    error: failed?.error ?? null,
+    flush: async () => {
+      while (running.current) await running.current;
+      const bad = ref.current.find((e) => e.status === 'error');
+      if (bad?.error) throw bad.error;
+    },
+    retry: () => {
+      for (const e of ref.current) if (e.status === 'error') update(e.id, { status: 'queued', error: null });
+      void pump();
+    },
+    discard: () => {
+      ref.current = [];
+      sync();
+    },
+  });
 
   const del = useMutation({
     mutationFn: (id: string) => api(`/api/photos/${id}`, { method: 'DELETE' }),
@@ -223,7 +249,7 @@ export function PhotosSection({ projectId, itemId }: Props) {
               {e.status === 'error' ? (
                 <span className={styles.uploadError}>
                   <span role="alert" className={styles.error}>
-                    {e.error}
+                    {e.error?.message}
                   </span>
                   <Button variant="ghost" onClick={() => retry(e.id)}>
                     Tentar de novo
