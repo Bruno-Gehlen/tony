@@ -86,7 +86,9 @@ describe('ItemDetailPanel', () => {
     expect(await within(fotos).findByText('Obra · 12/12')).toBeInTheDocument();
     expect(within(fotos).getByText('Fábrica · 02/12')).toBeInTheDocument();
     await userEvent.click(within(fotos).getAllByRole('button')[0]!);
-    expect(within(await screen.findByRole('dialog')).getByRole('img')).toHaveAttribute('src', 'https://s3/medium-1.webp');
+    const viewer = await screen.findByRole('dialog');
+    expect(viewer.parentElement?.parentElement).toBe(document.body);
+    expect(within(viewer).getByRole('img')).toHaveAttribute('src', 'https://s3/medium-1.webp');
     await userEvent.keyboard('{Escape}');
     expect(photoRequests).toEqual([`?itemId=${ctItem.id}&limit=3`]);
 

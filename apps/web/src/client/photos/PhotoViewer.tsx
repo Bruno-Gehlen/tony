@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { formatBR, todayInSaoPaulo, type PhotoDto } from '@tony/shared';
 import { RetryImg } from '../RetryImg';
 import styles from './photos.module.css';
@@ -73,7 +74,8 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onImageError }: P
   const meta = [photoDate(photo), photo.origin ? PHOTO_ORIGIN_LABEL[photo.origin] : null, photo.itemName].filter(Boolean).join(' · ');
   const alt = photo.caption ?? (photo.itemName ? `Foto de ${photo.itemName}` : 'Foto');
 
-  return (
+  // Portal no body: ancestrais com backdrop-filter/overflow (HUD, gaveta) prenderiam o `position: fixed`.
+  return createPortal(
     <div className={styles.viewer} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
@@ -122,6 +124,7 @@ export function PhotoViewer({ photos, index, onIndex, onClose, onImageError }: P
           </a>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
