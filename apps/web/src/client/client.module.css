@@ -1,0 +1,34 @@
+.shell { min-height: 100vh; display: flex; flex-direction: column; }
+.topbar { position: sticky; top: 0; z-index: 10; background: var(--bg2); border-bottom: 1px solid var(--line); }
+.topRow { display: flex; align-items: center; gap: 14px; padding: 0 20px; min-height: 56px; }
+.brand { font-weight: 700; font-size: 18px; white-space: nowrap; }
+.brand span { color: var(--lime); }
+.spacer { flex: 1; }
+.tabs { display: flex; gap: 4px; overflow-x: auto; }
+.tab { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; color: var(--muted); text-decoration: none; white-space: nowrap; border-bottom: 2px solid transparent; }
+.tab:hover { color: var(--text); }
+.tabActive { color: var(--lime); border-bottom-color: var(--lime); }
+.modeSlot { display: flex; align-items: center; }
+.modeSlot:empty { display: none; }
+.select { min-height: 44px; max-width: 280px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line2); background: var(--card); color: var(--text); font: inherit; }
+.panelLink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; border: 1px solid var(--line2); color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; }
+.reconnecting { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.main { flex: 1; padding: 20px 24px 48px; min-width: 0; }
+.outlet { min-width: 0; }
+.message { display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.message a { color: var(--lime); }
+.muted { color: var(--muted); }
+
+.pickerTitle { font-size: 22px; margin-bottom: 16px; }
+.pickerList { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.pickerCard { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: 44px; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; }
+.pickerCard:hover { border-color: var(--line2); }
+.pickerCode { font-family: var(--font-mono); color: var(--lime); }
+
+@media (max-width: 760px) {
+  .topRow { padding: 0 14px; gap: 10px; }
+  .tabs { padding: 0 10px; border-top: 1px solid var(--line); }
+  .mobileMenu { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 14px; border-top: 1px solid var(--line); }
+  .select { max-width: none; }
+  .main { padding: 14px 14px 40px; }
+}

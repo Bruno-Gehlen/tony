@@ -1,15 +1,14 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, useRoutes, type RouteObject } from 'react-router';
 import { ForgotPassword } from './auth/pages/ForgotPassword';
 import { Login } from './auth/pages/Login';
 import { SetPassword } from './auth/pages/SetPassword';
 import { homeFor, RequireRole, useMe } from './auth/session';
-import { AdminLayout } from './admin/AdminLayout';
-import { PHASE_2_TEXT, PHASE_3_TEXT, Placeholder } from './admin/Placeholder';
-import { ProjectIndexRedirect, ProjectLayout, ProjectTab } from './admin/projects/ProjectLayout';
-import { ProjectsPage } from './admin/projects/ProjectsPage';
-import { OrgsPage } from './admin/orgs/OrgsPage';
-import { UsersPage } from './admin/users/UsersPage';
-import { ClientPlaceholder } from './client/ClientPlaceholder';
+import { ClientLayout } from './client/ClientLayout';
+import { ProjectPicker } from './client/ProjectPicker';
+import { TrackingPage } from './client/tracking/TrackingPage';
+import { PhotosPage } from './client/photos/PhotosPage';
+import { DocumentsPage } from './client/documents/DocumentsPage';
 import { NotFoundPage, RootError } from './ui/RouteStatus';
 
 function Home() {
@@ -18,10 +17,17 @@ function Home() {
   return <Navigate to={user ? homeFor(user) : '/entrar'} replace />;
 }
 
+const loading = <p role="status">Carregando…</p>;
+
+/** O painel da fábrica é um pedaço à parte: o cliente nunca baixa esse código. */
+const loadAdmin = () => import('./admin/routes').then((m) => ({ Component: m.AdminRoutes }));
+
 export const routes: RouteObject[] = [
   {
     // Rota raiz sem caminho: erro inesperado em qualquer tela cai aqui; caminho desconhecido, no `*`.
     errorElement: <RootError />,
+    // Enquanto o pedaço do painel carrega na primeira navegação.
+    hydrateFallbackElement: loading,
     children: [
       { path: '/', element: <Home /> },
       { path: '/entrar', element: <Login /> },
@@ -29,49 +35,61 @@ export const routes: RouteObject[] = [
       { path: '/criar-senha', element: <SetPassword mode="invite" /> },
       { path: '/redefinir-senha', element: <SetPassword mode="reset" /> },
       {
+        // A fábrica também pode ver a tela do cliente.
         path: '/p',
         element: <RequireRole roles={['client', 'leader', 'admin']} />,
-        children: [{ index: true, element: <ClientPlaceholder /> }],
+        children: [
+          { index: true, element: <ProjectPicker /> },
+          {
+            path: ':codigo',
+            element: <ClientLayout />,
+            children: [
+              { index: true, element: <TrackingPage /> },
+              { path: 'fotos', element: <PhotosPage /> },
+              { path: 'documentos', element: <DocumentsPage /> },
+            ],
+          },
+        ],
       },
       {
         path: '/admin',
         element: <RequireRole roles={['admin', 'leader']} />,
-        children: [
-          {
-            element: <AdminLayout />,
-            children: [
-              { index: true, element: <Navigate to="projetos" replace /> },
-              { path: 'projetos', element: <ProjectsPage /> },
-              {
-                path: 'projetos/:projectId',
-                element: <ProjectLayout />,
-                children: [
-                  { index: true, element: <ProjectIndexRedirect /> },
-                  { path: ':aba', element: <ProjectTab /> },
-                ],
-              },
-              {
-                // Só o administrador.
-                element: <RequireRole roles={['admin']} />,
-                children: [
-                  { path: 'clientes', element: <OrgsPage /> },
-                  { path: 'usuarios', element: <UsersPage /> },
-                  { path: 'modelos-3d', element: <Placeholder title="Modelos 3D" text={PHASE_2_TEXT} /> },
-                  { path: 'modelos-de-projeto', element: <Placeholder title="Modelos de projeto" text={PHASE_3_TEXT} /> },
-                ],
-              },
-            ],
-          },
-        ],
+        children: [{ path: '*', lazy: loadAdmin }],
       },
       { path: '*', element: <NotFoundPage /> },
     ],
   },
 ];
 
+/** `useRoutes` ignora `lazy`: para ele, cada rota sob demanda vira um `React.lazy` dentro de `Suspense`. */
+function withLazyElements(list: RouteObject[]): RouteObject[] {
+  return list.map((r) => {
+    const children = r.children ? withLazyElements(r.children) : undefined;
+    if (typeof r.lazy !== 'function') return { ...r, children } as RouteObject;
+    const load = r.lazy as () => Promise<{ Component?: React.ComponentType | null }>;
+    const Component = lazy(async () => {
+      const { Component: C } = await load();
+      if (!C) throw new Error('Rota sob demanda sem Component');
+      return { default: C };
+    });
+    return {
+      ...r,
+      lazy: undefined,
+      children,
+      element: (
+        <Suspense fallback={loading}>
+          <Component />
+        </Suspense>
+      ),
+    } as RouteObject;
+  });
+}
+
+const routesForUseRoutes = withLazyElements(routes);
+
 /** Para testes: a mesma árvore dentro de um MemoryRouter. */
 export function AppRoutes() {
-  return useRoutes(routes);
+  return useRoutes(routesForUseRoutes);
 }
 
 export const router = createBrowserRouter(routes);

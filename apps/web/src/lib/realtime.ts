@@ -14,12 +14,20 @@ export function invalidationFor(projectId: string, e: { type: string; itemId?: s
   switch (e.type) {
     case 'item':
       return e.itemId
-        ? [qk.overview(projectId), qk.item(projectId, e.itemId), qk.history(projectId, e.itemId)]
-        : [qk.overview(projectId)];
+        ? [
+            qk.overview(projectId),
+            qk.item(projectId, e.itemId),
+            qk.history(projectId, e.itemId),
+            qk.curve(projectId),
+            qk.feed(projectId),
+          ]
+        : [qk.overview(projectId), qk.curve(projectId), qk.feed(projectId)];
     case 'feed':
+      return [qk.overview(projectId), qk.feed(projectId)];
     case 'milestones':
     case 'pendings':
-      return [qk.overview(projectId)];
+      // O marco final muda a entrega prevista, que a curva também mostra.
+      return [qk.overview(projectId), qk.curve(projectId)];
     case 'photos':
       return [
         qk.overview(projectId),

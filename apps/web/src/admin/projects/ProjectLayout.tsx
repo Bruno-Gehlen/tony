@@ -145,7 +145,7 @@ export function ProjectLayout() {
           </Button>
         )}
         <a className={styles.linkButton} href={`/p/${project.code}`} target="_blank" rel="noopener noreferrer">
-          Ver como o cliente ↗
+          Ver tela do cliente ↗
         </a>
       </div>
       <Tabs label="Abas do projeto" items={visible.map((t) => ({ to: `${base}/${t.slug}`, label: t.label }))} />

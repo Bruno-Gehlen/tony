@@ -75,14 +75,23 @@ describe('sessão e rotas por papel', () => {
   });
 
   it('login de cliente leva a /p', async () => {
+    // Depois do login a sessão existe: a conferência seguinte de /api/auth/me devolve o cliente.
+    let loggedIn = false;
     server.use(
-      unauthenticated(),
-      http.post('/api/auth/login', () => HttpResponse.json({ user: clientUser })),
+      http.get('/api/auth/me', () =>
+        loggedIn
+          ? HttpResponse.json({ user: clientUser })
+          : HttpResponse.json({ error: { code: 'unauthenticated', message: 'Entre para continuar.' } }, { status: 401 }),
+      ),
+      http.post('/api/auth/login', () => {
+        loggedIn = true;
+        return HttpResponse.json({ user: clientUser });
+      }),
       http.get('/api/projects', () => HttpResponse.json({ projects: [] })),
     );
     renderWithProviders(<App />, { route: '/entrar' });
     await fillLogin('cliente@demo.local');
-    expect(await screen.findByText('A tela de acompanhamento chega na próxima versão.')).toBeInTheDocument();
+    expect(await screen.findByText('Nenhum projeto disponível para o seu acesso.')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/p');
   });
 
