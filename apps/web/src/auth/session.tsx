@@ -12,10 +12,16 @@ export function homeFor(user: SessionUser): string {
   return user.role === 'client' ? '/p' : '/admin/projetos';
 }
 
-/** Só caminhos internos: começa com `/`, nunca `//` nem barra invertida. */
+/** Só caminhos internos: sem caracteres de controle nem barra invertida, e que resolvem para a mesma origem. */
 export function safeReturnPath(value: string | null | undefined): string | null {
-  if (!value || !value.startsWith('/') || value.startsWith('//') || value.includes('\\')) return null;
-  return value;
+  if (!value || !value.startsWith('/') || /[\u0000-\u001f\u007f\\]/.test(value)) return null;
+  try {
+    const url = new URL(value, 'http://x');
+    if (url.origin !== 'http://x') return null;
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return null;
+  }
 }
 
 export function useMe(): { user: SessionUser | null; isLoading: boolean } {

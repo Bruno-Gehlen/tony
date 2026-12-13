@@ -69,6 +69,18 @@ describe('sessão e rotas por papel', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/admin/projetos'));
   });
 
+  it.each([
+    ['%2F%5Cevil.com'],
+    ['%2F%09%2Fevil.com'],
+    ['%2F%0A%2Fevil.com'],
+    ['https%3A%2F%2Fevil.com'],
+  ])('voltar malicioso %s cai na home do papel', async (voltar) => {
+    server.use(unauthenticated(), http.post('/api/auth/login', () => HttpResponse.json({ user: adminUser })));
+    renderWithProviders(<App />, { route: `/entrar?voltar=${voltar}` });
+    await fillLogin('admin@demo.local');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/admin/projetos'));
+  });
+
   it('401 no login mostra a mensagem da API e mantém o e-mail preenchido', async () => {
     server.use(
       unauthenticated(),
