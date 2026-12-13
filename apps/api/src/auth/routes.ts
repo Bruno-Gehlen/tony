@@ -91,7 +91,14 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       const email = request.body.email.trim().toLowerCase();
       const [row] = await app.deps.db.select().from(users).where(eq(sql`lower(${users.email})`, email));
       // Sempre 204, exista o e-mail ou não.
-      if (row?.active) await sendPasswordReset(app.deps, row);
+      if (row?.active) {
+        try {
+          await sendPasswordReset(app.deps, row);
+        } catch (err) {
+          // Falha de envio não pode revelar que o e-mail existe.
+          request.log.error({ err }, 'falha ao enviar e-mail de redefinição');
+        }
+      }
       return reply.status(204).send(null);
     },
   );

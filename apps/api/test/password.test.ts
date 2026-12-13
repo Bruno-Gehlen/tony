@@ -55,6 +55,14 @@ describe('redefinição de senha e convite', () => {
     expect(m.text).toContain('válido por 1 hora');
   });
 
+  it('falha no envio continua respondendo 204', async () => {
+    t.app.deps.mailer.send = async () => {
+      throw new Error('smtp fora do ar');
+    };
+    const res = await post('/api/auth/password-reset/request', { email: 'ana@exemplo.com' });
+    expect(res.statusCode).toBe(204);
+  });
+
   it('confirmar troca a senha e derruba as sessões antigas', async () => {
     const headers = await loginAs(t.app, { email: 'ana@exemplo.com' });
     await post('/api/auth/password-reset/request', { email: 'ana@exemplo.com' });
