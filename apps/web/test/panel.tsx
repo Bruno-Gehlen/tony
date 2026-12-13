@@ -1,4 +1,4 @@
-import type { ProjectDetailResponse, SessionUser } from '@tony/shared';
+import type { OverviewResponse, ProjectDetailResponse, SessionUser } from '@tony/shared';
 import { renderWithProviders } from './render';
 import { http, HttpResponse, server } from './msw';
 import { itemDetailFixture, overviewFixture } from './fixtures';
@@ -37,4 +37,14 @@ export function renderItemsPanel(user: SessionUser, { open = true }: { open?: bo
     route: `/admin/projetos/${P}/itens${open ? `?item=${ITEM}` : ''}`,
     user,
   });
+}
+
+/** Monta uma aba do projeto (marcos, pendências, documentos…) com os dados base respondidos. */
+export function renderProjectTab(user: SessionUser, tab: string, overview: OverviewResponse = overviewFixture) {
+  server.use(
+    http.get('/api/auth/me', () => HttpResponse.json({ user })),
+    http.get('/api/projects/:id', () => HttpResponse.json(projectDetail)),
+    http.get('/api/projects/:id/overview', () => HttpResponse.json(overview)),
+  );
+  return renderWithProviders(<AppRoutes />, { route: `/admin/projetos/${P}/${tab}`, user });
 }

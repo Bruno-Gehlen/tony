@@ -20,7 +20,10 @@ import { Dialog } from '../../ui/Dialog';
 import { Tabs } from '../../ui/Tabs';
 import { useToast } from '../../ui/Toast';
 import { AccessTab } from '../access/AccessTab';
+import { DocumentsTab } from '../documents/DocumentsTab';
 import { ItemsTab } from '../items/ItemsTab';
+import { MilestonesTab } from '../milestones/MilestonesTab';
+import { PendingsTab } from '../pendings/PendingsTab';
 import { PlanningTab } from '../planning/PlanningTab';
 import { PHASE_2_TEXT, Placeholder } from '../Placeholder';
 import { ProjectForm } from './ProjectForm';
@@ -51,17 +54,12 @@ export function useProjectContext(): ProjectContext {
   return useOutletContext<ProjectContext>();
 }
 
-function TabPlaceholder({ label }: { label: string }) {
-  return <Placeholder title={label} text="Em construção." />;
-}
-
-/** As tarefas seguintes trocam cada placeholder pela aba real. */
 const TAB_ELEMENTS: Record<TabSlug, ReactNode> = {
   itens: <ItemsTab />,
   planejamento: <PlanningTab />,
-  marcos: <TabPlaceholder label="Marcos" />,
-  pendencias: <TabPlaceholder label="Pendências do cliente" />,
-  documentos: <TabPlaceholder label="Documentos" />,
+  marcos: <MilestonesTab />,
+  pendencias: <PendingsTab />,
+  documentos: <DocumentsTab />,
   acesso: <AccessTab />,
   modelo: <Placeholder title="Modelo 3D" text={PHASE_2_TEXT} />,
 };

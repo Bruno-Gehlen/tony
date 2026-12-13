@@ -122,7 +122,7 @@ describe('Planejamento', () => {
     expect(screen.getByLabelText('CT-02 · Projeto · fim')).toHaveValue('2026-10-20');
     await user.click(screen.getByRole('link', { name: 'Marcos' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Sair mesmo assim' }));
-    expect(await screen.findByText('Em construção.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Marcos' })).toBeInTheDocument();
   });
 
   it('sem mudanças, trocar de aba não pergunta nada', async () => {
@@ -130,7 +130,7 @@ describe('Planejamento', () => {
     setup();
     await screen.findByLabelText('CT-02 · Projeto · fim');
     await user.click(screen.getByRole('link', { name: 'Marcos' }));
-    expect(await screen.findByText('Em construção.')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Marcos' })).toBeInTheDocument();
   });
 
   it('Preencher por zona aplica a janela aos itens da zona', async () => {
