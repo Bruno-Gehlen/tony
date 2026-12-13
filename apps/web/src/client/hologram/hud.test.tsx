@@ -293,7 +293,11 @@ describe('HUD do holograma', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    await userEvent.click(within(summary()).getByRole('button', { name: /Catação/ }));
+    // Linhas de zona com área de toque de 44 px: a regra `.mobile .zone` (CSS não é calculado no jsdom).
+    const zoneRow = within(summary()).getByRole('button', { name: /Catação/ });
+    expect(zoneRow).toHaveClass('zone');
+    expect(zoneRow.closest('.mobile')).not.toBeNull();
+    await userEvent.click(zoneRow);
     await waitFor(() => expect(search(router)).toBe('?modo=holo&zona=Z3'));
     // Escolher a zona recolhe o resumo e abre a gaveta.
     expect(screen.queryByRole('region', { name: 'Resumo do projeto' })).not.toBeInTheDocument();
@@ -307,6 +311,27 @@ describe('HUD do holograma', () => {
     await userEvent.click(within(itemSheet).getByRole('button', { name: 'Fechar gaveta' }));
     await waitFor(() => expect(search(router)).toBe('?modo=holo'));
     expect(screen.queryByRole('dialog', { name: 'Detalhe do item' })).not.toBeInTheDocument();
+  });
+
+  it('escondido no modo Dados, não mostra nem busca o detalhe do item', async () => {
+    const itemRequests: string[] = [];
+    const { router } = setup();
+    server.use(
+      http.get('/api/items/:id', ({ params }) => {
+        itemRequests.push(String(params.id));
+        return HttpResponse.json(itemDetailFixture);
+      }),
+    );
+    await hud();
+    await userEvent.keyboard('d');
+    await waitFor(() => expect(search(router)).toBe('?modo=dados'));
+    await act(() => router.navigate('/p/0427?modo=dados&item=CT-01', { replace: true }));
+    expect(await screen.findByRole('heading', { name: overview.project.name })).toBeInTheDocument();
+    expect(screen.getByTestId('holo-canvas')).toHaveAttribute('data-active', 'false');
+    expect(screen.getByTestId('holo-canvas')).toHaveAttribute('data-selected', 'item:CT-01');
+    expect(screen.queryByRole('region', { name: 'Detalhe do item', hidden: true })).not.toBeInTheDocument();
+    expect(itemRequests).toEqual([]);
+    expect(search(router)).toBe('?modo=dados&item=CT-01');
   });
 
   it('onContextLost muda para o modo Dados com o aviso', async () => {

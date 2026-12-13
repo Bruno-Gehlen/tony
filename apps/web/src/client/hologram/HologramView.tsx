@@ -99,7 +99,8 @@ export function HologramView({ projectId, overview, active, tracking, onContextL
   );
 
   let detail: { label: string; body: ReactNode } | null = null;
-  if (item) {
+  // Escondido (modo Dados), o HUD não mostra nem busca o detalhe.
+  if (active && item) {
     detail = {
       label: 'Detalhe do item',
       body: (
@@ -112,7 +113,7 @@ export function HologramView({ projectId, overview, active, tracking, onContextL
         />
       ),
     };
-  } else if (zone) {
+  } else if (active && zone) {
     detail = {
       label: 'Detalhe da zona',
       body: (
