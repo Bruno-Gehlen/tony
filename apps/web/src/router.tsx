@@ -7,6 +7,8 @@ import { AdminLayout } from './admin/AdminLayout';
 import { PHASE_2_TEXT, PHASE_3_TEXT, Placeholder } from './admin/Placeholder';
 import { ProjectIndexRedirect, ProjectLayout, ProjectTab } from './admin/projects/ProjectLayout';
 import { ProjectsPage } from './admin/projects/ProjectsPage';
+import { OrgsPage } from './admin/orgs/OrgsPage';
+import { UsersPage } from './admin/users/UsersPage';
 import { ClientPlaceholder } from './client/ClientPlaceholder';
 
 function Home() {
@@ -44,11 +46,11 @@ export const routes: RouteObject[] = [
             ],
           },
           {
-            // Só o administrador; as telas reais chegam na Tarefa 5.
+            // Só o administrador.
             element: <RequireRole roles={['admin']} />,
             children: [
-              { path: 'clientes', element: <Placeholder title="Clientes" text="Em construção." /> },
-              { path: 'usuarios', element: <Placeholder title="Usuários" text="Em construção." /> },
+              { path: 'clientes', element: <OrgsPage /> },
+              { path: 'usuarios', element: <UsersPage /> },
               { path: 'modelos-3d', element: <Placeholder title="Modelos 3D" text={PHASE_2_TEXT} /> },
               { path: 'modelos-de-projeto', element: <Placeholder title="Modelos de projeto" text={PHASE_3_TEXT} /> },
             ],

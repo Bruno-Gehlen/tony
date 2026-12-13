@@ -18,6 +18,7 @@ import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
 import { Tabs } from '../../ui/Tabs';
 import { useToast } from '../../ui/Toast';
+import { AccessTab } from '../access/AccessTab';
 import { PHASE_2_TEXT, Placeholder } from '../Placeholder';
 import { ProjectForm } from './ProjectForm';
 import styles from '../admin.module.css';
@@ -58,7 +59,7 @@ const TAB_ELEMENTS: Record<TabSlug, ReactNode> = {
   marcos: <TabPlaceholder label="Marcos" />,
   pendencias: <TabPlaceholder label="Pendências do cliente" />,
   documentos: <TabPlaceholder label="Documentos" />,
-  acesso: <TabPlaceholder label="Acesso do cliente" />,
+  acesso: <AccessTab />,
   modelo: <Placeholder title="Modelo 3D" text={PHASE_2_TEXT} />,
 };
 

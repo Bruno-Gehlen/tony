@@ -42,3 +42,12 @@
 .notFound { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
 .notFound a { color: var(--lime); }
 .formError { color: var(--bad); margin-bottom: 12px; }
+
+.rowActions { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.filters { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.filters > div { min-width: 200px; }
+.section { margin-top: 28px; }
+.section h2 { font-size: 18px; margin-bottom: 12px; }
+.checkList { display: flex; flex-direction: column; gap: 2px; }
+.personRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.muted { color: var(--muted); }
