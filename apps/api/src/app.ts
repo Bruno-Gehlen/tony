@@ -8,6 +8,7 @@ import { adminRoutes } from './routes/admin.js';
 import { structureRoutes } from './routes/structure.js';
 import { editingRoutes } from './routes/editing.js';
 import { historyRoutes } from './routes/history.js';
+import { fileRoutes } from './routes/files.js';
 import { readingRoutes } from './routes/reading.js';
 import { streamRoutes } from './realtime/stream.js';
 import type { Config } from './config.js';
@@ -15,20 +16,23 @@ import type { Db } from './db/client.js';
 import { httpError, registerErrorHandling } from './errors.js';
 import { createMemoryMailer, type Mailer } from './mail/mailer.js';
 import { createLocalBus, type Bus } from './realtime/bus.js';
+import { createMemoryStorage } from './storage/memory.js';
+import type { Storage } from './storage/storage.js';
 
-// `storage` entra na Tarefa 11.
 export interface AppDeps {
   config: Config;
   db: Db;
   clock?: () => Date;
   bus?: Bus;
   mailer?: Mailer;
+  storage?: Storage;
 }
 
 export interface ResolvedDeps extends AppDeps {
   clock: () => Date;
   bus: Bus;
   mailer: Mailer;
+  storage: Storage;
 }
 
 declare module 'fastify' {
@@ -48,6 +52,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     clock: deps.clock ?? (() => new Date()),
     bus: deps.bus ?? createLocalBus(),
     mailer: deps.mailer ?? createMemoryMailer(),
+    storage: deps.storage ?? createMemoryStorage(),
   });
 
   await app.register(rateLimit, {
@@ -62,6 +67,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(editingRoutes);
   await app.register(historyRoutes);
   await app.register(readingRoutes);
+  await app.register(fileRoutes);
   await app.register(streamRoutes);
 
   app.get('/api/health', async () => {

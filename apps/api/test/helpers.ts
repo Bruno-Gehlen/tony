@@ -6,6 +6,8 @@ import { createDb, type Db } from '../src/db/client.js';
 import { ensureStageTemplates } from '../src/db/templates.js';
 import { createMemoryMailer } from '../src/mail/mailer.js';
 import { createLocalBus, type Bus } from '../src/realtime/bus.js';
+import { createMemoryStorage } from '../src/storage/memory.js';
+import type { Storage } from '../src/storage/storage.js';
 import { createPgBus } from '../src/realtime/pg-bus.js';
 
 const TEST_DATABASE_URL =
@@ -25,6 +27,7 @@ export interface TestContext {
   clock: TestClock;
   bus: Bus;
   mail: ReturnType<typeof createMemoryMailer>;
+  storage: Storage;
   close(): Promise<void>;
 }
 
@@ -67,7 +70,8 @@ export async function createTestContext(opts: { bus?: 'local' | 'pg' } = {}): Pr
   };
   const bus = opts.bus === 'pg' ? await createPgBus(TEST_DATABASE_URL) : createLocalBus();
   const mail = createMemoryMailer();
-  const app = await buildApp({ config: testConfig, db, clock: () => clock.now, bus, mailer: mail });
+  const storage = createMemoryStorage();
+  const app = await buildApp({ config: testConfig, db, clock: () => clock.now, bus, mailer: mail, storage });
   await app.ready();
 
   return {
@@ -76,6 +80,7 @@ export async function createTestContext(opts: { bus?: 'local' | 'pg' } = {}): Pr
     clock,
     bus,
     mail,
+    storage,
     async close() {
       await app.close();
       await bus.close();

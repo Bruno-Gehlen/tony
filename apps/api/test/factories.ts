@@ -1,7 +1,7 @@
 import { DEMO_PROJECT, type DemoProjectData } from '@tony/shared';
 import { hashPassword } from '../src/auth/passwords.js';
 import type { Db } from '../src/db/client.js';
-import { organizations, users } from '../src/db/schema.js';
+import { documents, organizations, users } from '../src/db/schema.js';
 import { insertProjectData } from '../src/seed/insert.js';
 import { SENHA_TESTE } from './helpers.js';
 
@@ -16,6 +16,8 @@ export interface ProjectRef {
   id: string;
   itemIds: Record<string, string>;
   stageIds: Record<string, string>;
+  /** documento pronto já cadastrado no projeto */
+  documentId: string;
 }
 export interface World {
   factory: OrgRef;
@@ -84,6 +86,25 @@ export async function seedWorld(db: Db): Promise<World> {
   };
   const b = await insertProjectData(db, dataB, { accessOrgIds: [clientB.id], leaderIds: [] });
 
+  const mkDoc = async (projectId: string) => {
+    const [d] = await db
+      .insert(documents)
+      .values({
+        projectId,
+        status: 'ready',
+        name: 'Contrato.pdf',
+        category: 'contrato',
+        storageKey: `projects/${projectId}/documents/seed`,
+        contentType: 'application/pdf',
+        sizeBytes: 1000,
+        uploadedBy: admin.id,
+      })
+      .returning({ id: documents.id });
+    return d!.id;
+  };
+  const docA = await mkDoc(a.projectId);
+  const docB = await mkDoc(b.projectId);
+
   return {
     factory,
     clientA,
@@ -93,7 +114,7 @@ export async function seedWorld(db: Db): Promise<World> {
     otherLeader,
     clientUserA,
     clientUserB,
-    projectA: { id: a.projectId, itemIds: a.itemIds, stageIds: a.stageIds },
-    projectB: { id: b.projectId, itemIds: b.itemIds, stageIds: b.stageIds },
+    projectA: { id: a.projectId, itemIds: a.itemIds, stageIds: a.stageIds, documentId: docA },
+    projectB: { id: b.projectId, itemIds: b.itemIds, stageIds: b.stageIds, documentId: docB },
   };
 }

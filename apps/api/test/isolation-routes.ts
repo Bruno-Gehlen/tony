@@ -25,4 +25,8 @@ export const ISOLATION_ROUTES: IsolationRoute[] = [
   ['GET', (w) => `/api/projects/${w.projectA.id}/feed`],
   ['GET', (w) => `/api/items/${w.projectA.itemIds['CT-01']}`],
   ['GET', (w) => `/api/items/${w.projectA.itemIds['CT-01']}/history`, 'leader'],
+  ['GET', (w) => `/api/projects/${w.projectA.id}/photos`],
+  ['GET', (w) => `/api/projects/${w.projectA.id}/documents`],
+  ['GET', (w) => `/api/documents/${w.projectA.documentId}/download`],
+  ['GET', (w) => `/api/projects/${w.projectA.id}/photos?itemId=${w.projectA.itemIds['CT-01']}`],
 ];

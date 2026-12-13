@@ -2,12 +2,13 @@ import type { SessionUser } from '@tony/shared';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 import type { FastifyInstance } from 'fastify';
-import { changeEvents, checklistTasks, itemNotes, itemStages, users } from '../db/schema.js';
+import { changeEvents, checklistTasks, itemNotes, itemStages, photos, users } from '../db/schema.js';
 import type { Db } from '../db/client.js';
 import { httpError } from '../errors.js';
 import { transact, type ChangeEventRow } from './changes.js';
 import type { ChangeMeta } from './feed.js';
 import type { Tx } from './project-data.js';
+import { deleteStorageObjects, removePhoto } from './photos.js';
 import { applyStagePatch } from './stages.js';
 import { applyTaskPatch, removeNote, removeTask } from './tasks.js';
 
@@ -94,16 +95,23 @@ async function lockCurrent(tx: Tx, ev: ChangeEventRow): Promise<{ exists: boolea
     const [n] = await tx.select().from(itemNotes).where(eq(itemNotes.id, ev.entityId)).for('update');
     return { exists: !!n, value: n?.text };
   }
+  if (ev.entity === 'photo') {
+    const [p] = await tx.select({ id: photos.id }).from(photos).where(eq(photos.id, ev.entityId)).for('update');
+    return { exists: !!p, value: p?.id };
+  }
   return { exists: false, value: undefined };
 }
 
 export async function undoEvent(app: FastifyInstance, user: SessionUser, eventId: number): Promise<{ events: ChangeEventRow[] }> {
-  return transact(app, async (tx) => {
+  let photoKeys: string[] = [];
+  const result = await transact(app, async (tx) => {
     const ev = await loadEvent(tx, eventId);
     if (ev.userId !== user.id) throw httpError(403, 'forbidden', 'Só quem fez a mudança pode desfazê-la.');
 
     const undoable =
-      patchOf(ev) !== null || (ev.field === 'created' && (ev.entity === 'task' || ev.entity === 'note'));
+      patchOf(ev) !== null ||
+      (ev.field === 'created' && (ev.entity === 'task' || ev.entity === 'note')) ||
+      (ev.entity === 'photo' && ev.field === 'added');
     if (!undoable) throw httpError(409, 'not_undoable', 'Esta mudança não pode ser desfeita. Use o histórico.');
 
     // Trava o registro primeiro: dois desfazeres simultâneos do mesmo evento ficam em fila.
@@ -147,11 +155,19 @@ export async function undoEvent(app: FastifyInstance, user: SessionUser, eventId
     }
 
     const opts = { revertsEventId: ev.id };
+    if (ev.entity === 'photo') {
+      const removed = await removePhoto(tx, app, user, ev.entityId, opts);
+      photoKeys = removed.keys;
+      return { events: removed.events };
+    }
     if (created) {
       return ev.entity === 'task' ? removeTask(tx, app, user, ev.entityId, opts) : removeNote(tx, app, user, ev.entityId, opts);
     }
     return applyPatch(tx, app, user, ev, opts);
   });
+  // Os arquivos só saem do storage depois do commit.
+  await deleteStorageObjects(app, photoKeys);
+  return result;
 }
 
 async function applyPatch(tx: Tx, app: FastifyInstance, user: SessionUser, ev: ChangeEventRow, opts: { revertsEventId: number }) {

@@ -53,6 +53,13 @@ export async function transact<T>(app: FastifyInstance, fn: (tx: Tx) => Promise<
   return result;
 }
 
+/** Agenda um aviso de tempo real que só sai depois do commit de `transact`. */
+export function publishAfterCommit(tx: Tx, projectId: string, event: RealtimeEvent): void {
+  const pending = pendingByTx.get(tx);
+  if (!pending) throw new Error('publishAfterCommit precisa rodar dentro de transact().');
+  pending.push({ projectId, event });
+}
+
 /**
  * Único caminho de gravação de mudanças de item: descarta as que não mudam nada, grava os eventos
  * (só inserção), atualiza o feed (exceto audiência interna) e o snapshot do dia, e agenda o aviso

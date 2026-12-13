@@ -7,3 +7,4 @@ export * from './api/admin.js';
 export * from './api/structure.js';
 export * from './api/editing.js';
 export * from './api/overview.js';
+export * from './api/files.js';

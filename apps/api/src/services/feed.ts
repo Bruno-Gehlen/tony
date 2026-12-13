@@ -1,7 +1,8 @@
 import { formatBR, type FeedItem, type SessionUser } from '@tony/shared';
 import { and, asc, desc, eq, gte, inArray, lt } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
-import { changeEvents, feedEntries, items, users } from '../db/schema.js';
+import { changeEvents, feedEntries, items, photos, users } from '../db/schema.js';
+import type { Storage } from '../storage/storage.js';
 import type { DbOrTx } from './project-data.js';
 
 export const FEED_WINDOW_MS = 30 * 60_000;
@@ -155,7 +156,7 @@ export async function upsertFeed(
 export async function listFeed(
   db: DbOrTx,
   projectId: string,
-  opts: { before?: Date; limit: number },
+  opts: { before?: Date; limit: number; storage: Storage },
 ): Promise<{ feed: FeedItem[]; nextBefore: string | null }> {
   const rows = await db
     .select({ f: feedEntries, itemName: items.name, itemTag: items.tag, userName: users.name })
@@ -170,6 +171,7 @@ export async function listFeed(
     .orderBy(desc(feedEntries.endedAt), desc(feedEntries.id))
     .limit(opts.limit + 1);
   const page = rows.slice(0, opts.limit);
+  const photosByEvent = await feedPhotos(db, opts.storage, page.flatMap(({ f }) => f.eventIds));
   const feed: FeedItem[] = page.map(({ f, itemName, itemTag, userName }) => ({
     id: f.id,
     itemId: f.itemId,
@@ -180,8 +182,23 @@ export async function listFeed(
     endedAt: f.endedAt.toISOString(),
     summary: f.summary,
     clientNote: f.clientNote,
-    // As fotos entram na Tarefa 11.
-    photos: [],
+    photos: f.eventIds.flatMap((id) => photosByEvent.get(Number(id)) ?? []),
   }));
   return { feed, nextBefore: rows.length > opts.limit ? feed.at(-1)!.endedAt : null };
+}
+
+/** Fotos ainda existentes dos eventos `photo.added`, por id de evento. */
+async function feedPhotos(db: DbOrTx, storage: Storage, eventIds: (number | string)[]) {
+  const out = new Map<number, { id: string; thumbUrl: string }[]>();
+  if (!eventIds.length) return out;
+  const rows = await db
+    .select({ eventId: changeEvents.id, photoId: photos.id, thumbKey: photos.thumbKey })
+    .from(changeEvents)
+    .innerJoin(photos, eq(photos.id, changeEvents.entityId))
+    .where(and(inArray(changeEvents.id, eventIds.map(Number)), eq(changeEvents.entity, 'photo'), eq(changeEvents.field, 'added'), eq(photos.status, 'ready')))
+    .orderBy(asc(changeEvents.id));
+  for (const r of rows) {
+    out.set(r.eventId, [{ id: r.photoId, thumbUrl: await storage.presignGet(r.thumbKey!) }]);
+  }
+  return out;
 }

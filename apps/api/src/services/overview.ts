@@ -16,6 +16,7 @@ import { changeEvents, checklistTasks, clientPendings, itemNotes, users } from '
 import { httpError } from '../errors.js';
 import { curvePoints, loadProjectSnapshots } from './curve.js';
 import { listFeed } from './feed.js';
+import { latestItemPhotos } from './photos.js';
 import { computeKpis, fieldSchedule, milestoneStatus, pendingFlags, stageFunnel } from './kpis.js';
 import { loadProjectCalc, type DbOrTx, type ProjectCalcRows } from './project-data.js';
 
@@ -94,7 +95,7 @@ export async function buildOverview(app: FastifyInstance, user: SessionUser, pro
     lastChangeOfProject(db, projectId),
     loadProjectSnapshots(db, projectId),
     db.select().from(clientPendings).where(eq(clientPendings.projectId, projectId)).orderBy(asc(clientPendings.dueDate)),
-    listFeed(db, projectId, { limit: OVERVIEW_FEED_SIZE }),
+    listFeed(db, projectId, { limit: OVERVIEW_FEED_SIZE, storage: app.deps.storage }),
   ]);
 
   const civilIds = rows.items.filter((i) => i.kind === 'civil').map((i) => i.id);
@@ -174,7 +175,7 @@ export async function buildItemDetail(app: FastifyInstance, user: SessionUser, i
   const { input, rows } = await loadProjectCalc(db, projectId, todayInSaoPaulo(app.deps.clock()));
   const summary = summarizeProject(input).items.find((s) => s.id === itemId)!;
 
-  const [[last], tasks, notes] = await Promise.all([
+  const [[last], tasks, notes, itemPhotos] = await Promise.all([
     db.select({ at: max(changeEvents.at) }).from(changeEvents).where(eq(changeEvents.itemId, itemId)),
     db
       .select({ t: checklistTasks, doneByName: users.name })
@@ -192,6 +193,7 @@ export async function buildItemDetail(app: FastifyInstance, user: SessionUser, i
           : eq(itemNotes.itemId, itemId),
       )
       .orderBy(desc(itemNotes.createdAt)),
+    latestItemPhotos(db, app.deps.storage, itemId),
   ]);
 
   return {
@@ -214,7 +216,6 @@ export async function buildItemDetail(app: FastifyInstance, user: SessionUser, i
       author: { name: authorName },
       createdAt: n.createdAt.toISOString(),
     })),
-    // As fotos entram na Tarefa 11.
-    photos: [],
+    photos: itemPhotos,
   };
 }

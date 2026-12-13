@@ -36,7 +36,7 @@ export async function readingRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const project = await loadProject(app, requireUser(request), request.params.projectId, 'read');
       const { before, limit } = request.query;
-      return listFeed(db, project.id, { before: before ? new Date(before) : undefined, limit });
+      return listFeed(db, project.id, { before: before ? new Date(before) : undefined, limit, storage: app.deps.storage });
     },
   );
 
