@@ -85,8 +85,9 @@ describe('ItemDetailPanel', () => {
     const fotos = screen.getByRole('list', { name: 'Fotos recentes' });
     expect(await within(fotos).findByText('Obra · 12/12')).toBeInTheDocument();
     expect(within(fotos).getByText('Fábrica · 02/12')).toBeInTheDocument();
-    expect(within(fotos).getAllByRole('link')[0]).toHaveAttribute('href', 'https://s3/medium-1.webp');
-    expect(within(fotos).getAllByRole('link')[0]).toHaveAttribute('target', '_blank');
+    await userEvent.click(within(fotos).getAllByRole('button')[0]!);
+    expect(within(await screen.findByRole('dialog')).getByRole('img')).toHaveAttribute('src', 'https://s3/medium-1.webp');
+    await userEvent.keyboard('{Escape}');
     expect(photoRequests).toEqual([`?itemId=${ctItem.id}&limit=3`]);
 
     expect(screen.getByText(/^Atualizado /)).toBeInTheDocument();

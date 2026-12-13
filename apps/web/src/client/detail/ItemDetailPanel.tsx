@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   formatBR,
@@ -15,6 +15,7 @@ import { fmtPct, fmtRelative } from '../../lib/format';
 import { qk } from '../../lib/query-keys';
 import { SituationBadge } from '../../ui/SituationBadge';
 import { RetryImg } from '../RetryImg';
+import { PhotoViewer } from '../photos/PhotoViewer';
 import styles from './detail.module.css';
 
 export interface ItemDetailPanelProps {
@@ -89,6 +90,7 @@ export function ItemDetailPanel({ projectId, itemId, onClose, onShowInData, onSh
     enabled: zoneId !== undefined,
   }).data;
 
+  const [viewing, setViewing] = useState<number | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
   const gone = detail.error instanceof ApiError && detail.error.status === 404;
@@ -209,11 +211,10 @@ export function ItemDetailPanel({ projectId, itemId, onClose, onShowInData, onSh
           <ul className={styles.photos} aria-labelledby={`fotos-${itemId}`}>
             {photoList.map((p) => (
               <li key={p.id}>
-                {/* Até o visualizador da aba Fotos chegar, a foto média abre numa nova aba. */}
-                <a href={p.mediumUrl} target="_blank" rel="noopener noreferrer" className={styles.photo}>
+                <button type="button" className={styles.photo} aria-label={`Abrir foto: ${p.caption ?? photoCaption(p)}`} onClick={() => setViewing(photoList.indexOf(p))}>
                   <RetryImg src={p.thumbUrl} alt={p.caption ?? `Foto de ${item.tag}`} onRetry={() => void photos.refetch()} />
                   <span>{photoCaption(p)}</span>
-                </a>
+                </button>
               </li>
             ))}
           </ul>
@@ -221,6 +222,16 @@ export function ItemDetailPanel({ projectId, itemId, onClose, onShowInData, onSh
           <p className={styles.muted}>Nenhuma foto deste item ainda.</p>
         )}
       </section>
+
+      {viewing !== null && photoList.length > 0 && (
+        <PhotoViewer
+          photos={photoList}
+          index={Math.min(viewing, photoList.length - 1)}
+          onIndex={setViewing}
+          onClose={() => setViewing(null)}
+          onImageError={() => void photos.refetch()}
+        />
+      )}
 
       <div className={styles.meta}>
         <span>{updatedText(item.updatedAt)}</span>
