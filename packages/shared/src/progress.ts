@@ -159,3 +159,5 @@ export function summarizeProject(input: {
     daysLeft: forecastDelivery ? daysBetween(today, forecastDelivery) : null,
   };
 }
+
+export type ProjectCalcInput = Parameters<typeof summarizeProject>[0];

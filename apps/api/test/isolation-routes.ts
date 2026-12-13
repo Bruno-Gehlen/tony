@@ -9,4 +9,5 @@ export type IsolationRoute = [method: 'GET' | 'PATCH' | 'POST' | 'PUT' | 'DELETE
 export const ISOLATION_ROUTES: IsolationRoute[] = [
   ['GET', (w) => `/api/projects/${w.projectA.id}`],
   ['PATCH', (w) => `/api/projects/${w.projectA.id}`],
+  ['PATCH', (w) => `/api/stages/${w.projectA.stageIds['CT-01:3']}`],
 ];

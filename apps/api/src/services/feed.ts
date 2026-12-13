@@ -1,0 +1,151 @@
+import { formatBR, type SessionUser } from '@tony/shared';
+import { and, asc, desc, eq, gte, inArray } from 'drizzle-orm';
+import type { FastifyInstance } from 'fastify';
+import { changeEvents, feedEntries } from '../db/schema.js';
+import type { DbOrTx } from './project-data.js';
+
+export const FEED_WINDOW_MS = 30 * 60_000;
+
+export interface ChangeMeta {
+  stageName?: string;
+  stagePosition?: number;
+  taskText?: string;
+  noteText?: string;
+}
+
+export interface FeedEventInput {
+  entity: 'stage' | 'task' | 'note' | 'photo';
+  field: string;
+  before: unknown;
+  after: unknown;
+  meta: ChangeMeta;
+  /** Agrupa as mudanças do mesmo registro; sem ele, agrupa pela posição da etapa ou pelo texto da tarefa. */
+  entityId?: string;
+}
+
+interface Net<T> {
+  first: T;
+  last: T;
+  meta: ChangeMeta;
+}
+
+/** Junta por chave, guardando o primeiro `before` e o último `after` (na ordem dos eventos). */
+function net(events: FeedEventInput[], keyOf: (e: FeedEventInput) => string): Map<string, Net<unknown>> {
+  const out = new Map<string, Net<unknown>>();
+  for (const e of events) {
+    const k = keyOf(e);
+    const cur = out.get(k);
+    if (cur) {
+      cur.last = e.after;
+      cur.meta = { ...cur.meta, ...e.meta };
+    } else out.set(k, { first: e.before, last: e.after, meta: { ...e.meta } });
+  }
+  return out;
+}
+
+const dm = (d: unknown) => (typeof d === 'string' ? formatBR(d).slice(0, 5) : '—');
+
+/** Resumo de uma entrada do feed a partir de todos os seus eventos; mudanças que se anulam somem. */
+export function buildFeedSummary(events: FeedEventInput[]): string {
+  const parts: string[] = [];
+  const stageKey = (e: FeedEventInput) => e.entityId ?? `${e.meta.stagePosition}:${e.meta.stageName}`;
+  const byPosition = (a: Net<unknown>, b: Net<unknown>) => (a.meta.stagePosition ?? 0) - (b.meta.stagePosition ?? 0);
+
+  const percents = [...net(events.filter((e) => e.entity === 'stage' && e.field === 'percent'), stageKey).values()]
+    .filter((n) => n.first !== n.last)
+    .sort(byPosition);
+  for (const n of percents) parts.push(`${n.meta.stageName} ${n.first}% → ${n.last}%`);
+
+  const forecasts = [...net(events.filter((e) => e.entity === 'stage' && e.field === 'forecastEnd'), stageKey).values()]
+    .filter((n) => n.first !== n.last)
+    .sort(byPosition);
+  for (const n of forecasts) parts.push(`previsão ${n.meta.stageName}: ${dm(n.first)} → ${dm(n.last)}`);
+
+  const photos = events.reduce(
+    (sum, e) => (e.entity !== 'photo' ? sum : e.field === 'added' ? sum + 1 : e.field === 'removed' ? sum - 1 : sum),
+    0,
+  );
+  if (photos > 0) parts.push(photos === 1 ? '1 foto' : `${photos} fotos`);
+
+  const taskEvents = events.filter((e) => e.entity === 'task');
+  const taskKey = (e: FeedEventInput) => e.entityId ?? e.meta.taskText ?? '';
+  const done = [...net(taskEvents.filter((e) => e.field === 'done'), taskKey).values()];
+  const concluded = done.filter((n) => n.first === false && n.last === true).map((n) => n.meta.taskText);
+  const reopened = done.filter((n) => n.first === true && n.last === false).map((n) => n.meta.taskText);
+  if (concluded.length) parts.push(`concluído: ${concluded.join(', ')}`);
+  if (reopened.length) parts.push(`reaberto: ${reopened.join(', ')}`);
+
+  const deleted = new Set(taskEvents.filter((e) => e.field === 'deleted').map(taskKey));
+  const created = taskEvents
+    .filter((e) => e.field === 'created' && !deleted.has(taskKey(e)))
+    .map((e) => {
+      const latest = [...taskEvents].reverse().find((x) => taskKey(x) === taskKey(e) && x.meta.taskText);
+      return latest?.meta.taskText ?? e.meta.taskText;
+    });
+  if (created.length) parts.push(`nova tarefa: ${created.join(', ')}`);
+
+  return parts.join(' · ');
+}
+
+type EventRow = typeof changeEvents.$inferSelect;
+
+const toInput = (e: EventRow): FeedEventInput => ({
+  entity: e.entity,
+  field: e.field,
+  before: e.before,
+  after: e.after,
+  meta: e.meta as ChangeMeta,
+  entityId: e.entityId,
+});
+
+/**
+ * Acrescenta os eventos à entrada aberta (mesmo usuário e item, `ended_at` nos últimos 30 min)
+ * ou cria uma nova. Entrada sem resumo e sem nota de cliente é apagada. Devolve se o feed mudou.
+ */
+export async function upsertFeed(
+  tx: DbOrTx,
+  app: FastifyInstance,
+  user: SessionUser,
+  projectId: string,
+  itemId: string,
+  newEvents: EventRow[],
+): Promise<boolean> {
+  if (!newEvents.length) return false;
+  const now = app.deps.clock();
+  const [open] = await tx
+    .select()
+    .from(feedEntries)
+    .where(
+      and(
+        eq(feedEntries.userId, user.id),
+        eq(feedEntries.itemId, itemId),
+        gte(feedEntries.endedAt, new Date(now.getTime() - FEED_WINDOW_MS)),
+      ),
+    )
+    .orderBy(desc(feedEntries.endedAt))
+    .limit(1)
+    .for('update');
+
+  const previous = open?.eventIds.length
+    ? await tx.select().from(changeEvents).where(inArray(changeEvents.id, open.eventIds)).orderBy(asc(changeEvents.id))
+    : [];
+  const all = [...previous, ...newEvents];
+  const summary = buildFeedSummary(all.map(toInput));
+  const lastNote = [...all].reverse().find((e) => e.entity === 'note');
+  const clientNote = lastNote ? String(lastNote.after) : null;
+  const eventIds = all.map((e) => e.id);
+
+  if (!summary && clientNote === null) {
+    if (!open) return false;
+    await tx.delete(feedEntries).where(eq(feedEntries.id, open.id));
+    return true;
+  }
+  if (open) {
+    await tx.update(feedEntries).set({ summary, clientNote, eventIds, endedAt: now }).where(eq(feedEntries.id, open.id));
+  } else {
+    await tx
+      .insert(feedEntries)
+      .values({ projectId, itemId, userId: user.id, startedAt: now, endedAt: now, summary, clientNote, eventIds });
+  }
+  return true;
+}
