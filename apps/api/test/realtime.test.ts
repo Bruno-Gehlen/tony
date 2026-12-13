@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'node:net';
+import { sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
 import { createDb } from '../src/db/client.js';
@@ -144,5 +145,30 @@ describe('tempo real', () => {
     const events = await p;
     expect(events.map((e) => e.event)).toEqual(['ready', 'change']);
     expect(events[1]!.data).toEqual({ type: 'item', itemId: w.projectA.itemIds['CT-01'] });
+  });
+
+  it('reconecta a escuta depois que o Postgres derruba a conexão e avisa os projetos', async () => {
+    const bus = await createPgBus(testConfig.databaseUrl, { backoffMs: [100], log: { error: () => {} } });
+    cleanups.push(() => bus.close());
+    const got: string[] = [];
+    bus.subscribe(w.projectA.id, (e) => got.push(e.type));
+    const { rows } = await t.db.execute<{ pid: number }>(
+      sql`select pid from pg_stat_activity where query like 'LISTEN tony_events%' and pid <> pg_backend_pid()`,
+    );
+    // derruba todos os listeners (inclui o do bus do contexto); só o do bus novo precisa voltar
+    for (const r of rows) await t.db.execute(sql`select pg_terminate_backend(${r.pid})`);
+    await wait(800);
+    expect(got).toContain('project');
+    await bus.publish(w.projectA.id, { type: 'item', itemId: 'x', audience: 'all' });
+    await wait(300);
+    expect(got).toContain('item');
+  });
+
+  it('falha ao publicar no tempo real não derruba a gravação já confirmada', async () => {
+    const failing: typeof t.bus = { ...t.bus, publish: async () => { throw new Error('boom'); } };
+    (t.app.deps as { bus: typeof t.bus }).bus = failing;
+    const leader = await loginAs(t.app, w.leader);
+    const res = await stagePatch(t.app, leader, 70);
+    expect(res.statusCode).toBe(200);
   });
 });
