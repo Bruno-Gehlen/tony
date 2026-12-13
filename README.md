@@ -19,9 +19,14 @@ docker compose -f infra/docker-compose.yml up -d   # Postgres, MinIO (bucket `to
 
 ```sh
 set -a; . ./.env; set +a
+pnpm --filter @tony/api seed         # migra e cria a usina de demonstração (projeto 0427) e os usuários demo
 pnpm --filter @tony/api dev          # migra, garante os modelos de etapa e sobe em :3000
 pnpm --filter @tony/api build        # gera apps/api/dist/server.js
 ```
+
+Usuários da demonstração (senha `demo-tony-1234`): `admin@demo.local`, `lider@demo.local` e `cliente@demo.local`. O seed não roda com `NODE_ENV=production`.
+
+O snapshot diário de progresso roda às 00:05 (America/Sao_Paulo) por pg-boss, no mesmo Postgres.
 
 Depois de alterar `apps/api/src/db/schema.ts`: `pnpm --filter @tony/api drizzle-kit generate`.
 

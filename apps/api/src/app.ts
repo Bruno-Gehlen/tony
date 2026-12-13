@@ -13,6 +13,7 @@ import { historyRoutes } from './routes/history.js';
 import { fileRoutes } from './routes/files.js';
 import { readingRoutes } from './routes/reading.js';
 import { spreadsheetRoutes } from './routes/spreadsheet.js';
+import { baselineRoutes } from './routes/baseline.js';
 import { streamRoutes } from './realtime/stream.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
@@ -74,6 +75,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(readingRoutes);
   await app.register(fileRoutes);
   await app.register(spreadsheetRoutes);
+  await app.register(baselineRoutes);
   await app.register(streamRoutes);
 
   app.get('/api/health', async () => {
