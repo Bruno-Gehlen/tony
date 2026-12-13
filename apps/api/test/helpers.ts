@@ -6,6 +6,7 @@ import { createDb, type Db } from '../src/db/client.js';
 import { ensureStageTemplates } from '../src/db/templates.js';
 import { createMemoryMailer } from '../src/mail/mailer.js';
 import { createLocalBus, type Bus } from '../src/realtime/bus.js';
+import { createPgBus } from '../src/realtime/pg-bus.js';
 
 const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://tony:tony@localhost:5432/tony_test';
@@ -45,7 +46,7 @@ export const testConfig: Config = {
   nodeEnv: 'test',
 };
 
-export async function createTestContext(): Promise<TestContext> {
+export async function createTestContext(opts: { bus?: 'local' | 'pg' } = {}): Promise<TestContext> {
   const { db, pool } = createDb(TEST_DATABASE_URL);
   const { rows } = await db.execute<{ t: string }>(
     sql`select quote_ident(tablename) as t from pg_tables where schemaname = 'public' and tablename <> '__drizzle_migrations'`,
@@ -64,7 +65,7 @@ export async function createTestContext(): Promise<TestContext> {
       clock.now = new Date(clock.now.getTime() + ms);
     },
   };
-  const bus = createLocalBus();
+  const bus = opts.bus === 'pg' ? await createPgBus(TEST_DATABASE_URL) : createLocalBus();
   const mail = createMemoryMailer();
   const app = await buildApp({ config: testConfig, db, clock: () => clock.now, bus, mailer: mail });
   await app.ready();

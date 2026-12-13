@@ -13,6 +13,8 @@ export type IsolationRoute = [
 /**
  * Rotas de recurso do projeto A que o cliente da prefeitura B nunca pode enxergar (sempre 404).
  * As tarefas seguintes acrescentam suas rotas aqui.
+ * O stream SSE (`GET /api/projects/:id/stream`) fica de fora: app.inject não encerra uma resposta
+ * hijacked, então o controle positivo travaria. realtime.test.ts cobre o 404 e o acesso permitido.
  */
 export const ISOLATION_ROUTES: IsolationRoute[] = [
   ['GET', (w) => `/api/projects/${w.projectA.id}`],

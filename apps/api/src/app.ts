@@ -9,6 +9,7 @@ import { structureRoutes } from './routes/structure.js';
 import { editingRoutes } from './routes/editing.js';
 import { historyRoutes } from './routes/history.js';
 import { readingRoutes } from './routes/reading.js';
+import { streamRoutes } from './realtime/stream.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { httpError, registerErrorHandling } from './errors.js';
@@ -37,7 +38,7 @@ declare module 'fastify' {
 }
 
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
-  const app = Fastify({ logger: deps.config.nodeEnv === 'test' ? false : true });
+  const app = Fastify({ logger: deps.config.nodeEnv === 'test' ? false : true, forceCloseConnections: true });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
   registerErrorHandling(app);
@@ -61,6 +62,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(editingRoutes);
   await app.register(historyRoutes);
   await app.register(readingRoutes);
+  await app.register(streamRoutes);
 
   app.get('/api/health', async () => {
     await deps.db.execute(sql`select 1`);
