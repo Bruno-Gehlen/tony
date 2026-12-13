@@ -1,0 +1,31 @@
+import { summarizeProject, type IsoDate } from '@tony/shared';
+import { sql } from 'drizzle-orm';
+import { progressSnapshots } from '../db/schema.js';
+import { loadProjectCalc, type DbOrTx } from './project-data.js';
+
+/** Grava (ou regrava) o snapshot do dia: projeto, cada zona e cada item, com origem 'auto'. */
+export async function upsertTodaySnapshots(tx: DbOrTx, projectId: string, today: IsoDate): Promise<void> {
+  const { input } = await loadProjectCalc(tx, projectId, today);
+  const s = summarizeProject(input);
+  const row = (scope: 'project' | 'zone' | 'item', scopeId: string, actual: number | null, planned: number | null) => ({
+    projectId,
+    date: today,
+    scope,
+    scopeId,
+    actual,
+    planned,
+    source: 'auto' as const,
+  });
+  const values = [
+    row('project', projectId, s.percent, s.plannedPercent),
+    ...s.zones.map((z) => row('zone', z.id, z.percent, z.plannedPercent)),
+    ...s.items.map((i) => row('item', i.id, i.percent, i.plannedPercent)),
+  ];
+  await tx
+    .insert(progressSnapshots)
+    .values(values)
+    .onConflictDoUpdate({
+      target: [progressSnapshots.projectId, progressSnapshots.date, progressSnapshots.scope, progressSnapshots.scopeId],
+      set: { actual: sql`excluded.actual`, planned: sql`excluded.planned`, source: sql`excluded.source` },
+    });
+}
