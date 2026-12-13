@@ -1,5 +1,6 @@
 import { todayInSaoPaulo, type SessionUser } from '@tony/shared';
 import { isDeepStrictEqual } from 'node:util';
+import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { changeEvents } from '../db/schema.js';
 import type { RealtimeEvent } from '../realtime/bus.js';
@@ -50,7 +51,8 @@ export async function transact<T>(app: FastifyInstance, fn: (tx: Tx) => Promise<
 /**
  * Único caminho de gravação de mudanças de item: descarta as que não mudam nada, grava os eventos
  * (só inserção), atualiza o feed (exceto audiência interna) e o snapshot do dia, e agenda o aviso
- * de tempo real para depois do commit. Precisa rodar dentro de `transact`.
+ * de tempo real para depois do commit. Precisa rodar dentro de `transact`. Toma um lock por projeto
+ * (até o fim da transação) antes de ler feed e snapshot.
  */
 export async function recordChanges(
   tx: Tx,
@@ -65,6 +67,10 @@ export async function recordChanges(
   const audience = opts.audience ?? 'all';
   const real = changes.filter((c) => !isDeepStrictEqual(c.before, c.after));
   if (!real.length) return [];
+
+  // Serializa as mudanças do projeto: feed e snapshot do dia são lidos e regravados por inteiro,
+  // então duas transações simultâneas não podem calcular cada uma a partir da sua própria visão.
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${'project:' + projectId}))`);
 
   const at = app.deps.clock();
   const rows = await tx

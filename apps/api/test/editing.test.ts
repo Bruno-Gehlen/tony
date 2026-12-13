@@ -169,6 +169,29 @@ describe('mudanças na hora', () => {
     expect(zoneSnaps).toHaveLength(2);
   });
 
+  it('duas mudanças simultâneas no mesmo projeto: o snapshot do dia reflete as duas', async () => {
+    const headers = await loginAs(t.app, w.leader);
+    const patch = (id: string, percent: number) =>
+      t.app.inject({ method: 'PATCH', url: `/api/stages/${id}`, headers, payload: { percent } });
+    for (let round = 0; round < 5; round++) {
+      const [a, b] = await Promise.all([
+        patch(w.projectA.stageIds['CT-01:3']!, 61 + round),
+        patch(w.projectA.stageIds['EC-01:3']!, 31 + round),
+      ]);
+      expect(a.statusCode).toBe(200);
+      expect(b.statusCode).toBe(200);
+      const { input } = await loadProjectCalc(t.db, w.projectA.id, '2026-12-13');
+      const summary = summarizeProject(input);
+      const snaps = await t.db
+        .select()
+        .from(progressSnapshots)
+        .where(and(eq(progressSnapshots.projectId, w.projectA.id), eq(progressSnapshots.date, '2026-12-13')));
+      expect(snaps.find((s) => s.scope === 'project')!.actual).toBe(summary.percent);
+      for (const z of summary.zones) expect(snaps.find((s) => s.scopeId === z.id)!.actual).toBe(z.percent);
+      for (const i of summary.items) expect(snaps.find((s) => s.scopeId === i.id)!.actual).toBe(i.percent);
+    }
+  });
+
   it('nota interna não entra no feed; nota de cliente entra', async () => {
     const itemId = w.projectA.itemIds['CT-01']!;
     const internal = await req(w.leader, 'POST', `/api/items/${itemId}/notes`, { text: 'Falta parafuso', visibility: 'internal' });
