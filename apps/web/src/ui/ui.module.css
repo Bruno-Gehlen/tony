@@ -1,0 +1,26 @@
+.button {
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 8px;
+  border: 1px solid var(--line2);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:disabled { opacity: 0.6; cursor: not-allowed; }
+.primary { background: var(--lime); color: #0b2016; border-color: var(--lime); }
+.ghost { background: transparent; color: var(--text); }
+
+.field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.field label { font-size: 12px; letter-spacing: var(--label-spacing); text-transform: uppercase; color: var(--muted); }
+.field input {
+  min-height: 44px;
+  padding: 0 12px;
+  background: var(--bg2);
+  color: var(--text);
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  font: inherit;
+}
+.field input[aria-invalid='true'] { border-color: var(--bad); }
+.error { margin: 0; color: var(--bad); font-size: 13px; }
