@@ -112,6 +112,23 @@ describe('histórico manual', () => {
     expect(res.json().error.fields['months.0']).toBe('Já há registro automático em 10/2026.');
   });
 
+  it('GET devolve os meses manuais em ordem, sem os automáticos', async () => {
+    const get = async (u: { email: string } = w.admin) =>
+      t.app.inject({ method: 'GET', url: `/api/projects/${w.projectA.id}/baseline`, headers: await loginAs(t.app, u) });
+    expect((await get()).json()).toEqual({ months: [] });
+    await put([{ month: '2026-09', percent: 30 }, { month: '2026-07', percent: 12.5 }]);
+    await t.db.insert(progressSnapshots).values({
+      projectId: w.projectA.id, date: '2026-10-15', scope: 'project', scopeId: w.projectA.id,
+      actual: 40, planned: 45, source: 'auto',
+    });
+    const res = await get();
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ months: [{ month: '2026-07', percent: 12.5 }, { month: '2026-09', percent: 30 }] });
+    expect((await get(w.leader)).statusCode).toBe(403);
+    expect((await get(w.clientUserA)).statusCode).toBe(403);
+    expect((await get(w.clientUserB)).statusCode).toBe(404);
+  });
+
   it('só o administrador; cliente sem acesso recebe 404', async () => {
     const send = async (u: { email: string }) =>
       t.app.inject({

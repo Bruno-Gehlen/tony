@@ -249,7 +249,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
         .select({ id: users.id, name: users.name, email: users.email })
         .from(projectLeaders)
         .innerJoin(users, eq(users.id, projectLeaders.userId))
-        .where(eq(projectLeaders.projectId, project.id))
+        .where(and(eq(projectLeaders.projectId, project.id), eq(users.active, true)))
         .orderBy(asc(users.name));
       const accessOrgs = await db
         .select({ id: organizations.id, name: organizations.name })

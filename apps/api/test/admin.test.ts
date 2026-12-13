@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { eq } from 'drizzle-orm';
+import { users } from '../src/db/schema.js';
 import { seedWorld, type World } from './factories.js';
 import { loginAs, createTestContext, type TestContext } from './helpers.js';
 
@@ -158,6 +160,14 @@ describe('cadastros', () => {
       { id: w.clientA.id, name: 'Prefeitura A' },
       { id: w.clientB.id, name: 'Prefeitura B' },
     ]);
+  });
+
+  it('detalhe do projeto lista só líderes ativos', async () => {
+    const id = w.projectA.id;
+    await req(w.admin, 'PUT', `/api/projects/${id}/leaders`, { userIds: [w.otherLeader.id, w.leader.id] });
+    await t.db.update(users).set({ active: false }).where(eq(users.id, w.otherLeader.id));
+    const body = (await req(w.admin, 'GET', `/api/projects/${id}`)).json();
+    expect(body.leaders).toEqual([{ id: w.leader.id, name: 'Lia Líder', email: 'leader@exemplo.com' }]);
   });
 
   it('cliente só vê a própria organização em accessOrgs', async () => {
