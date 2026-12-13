@@ -9,9 +9,17 @@ import { seedDemoProject } from './demo.js';
 
 export const DEMO_PASSWORD = 'demo-tony-1234';
 export const DEMO_USERS = [
-  { name: 'Administrador Demo', email: 'admin@demo.local', role: 'admin' as const },
+  {
+    name: 'Administrador Demo',
+    email: 'admin@demo.local',
+    role: 'admin' as const,
+  },
   { name: 'Líder Demo', email: 'lider@demo.local', role: 'leader' as const },
-  { name: 'Cliente Demo', email: 'cliente@demo.local', role: 'client' as const },
+  {
+    name: 'Cliente Demo',
+    email: 'cliente@demo.local',
+    role: 'client' as const,
+  },
 ];
 
 /** Cria organizações, usuários e a usina de demonstração (projeto 0427), uma vez só. */
@@ -22,26 +30,39 @@ export async function runSeed(db: Db): Promise<{ created: boolean }> {
   const [existing] = await db.select({ id: projects.id }).from(projects).where(eq(projects.code, '0427'));
   if (existing) return { created: false };
 
-  const [factory, client] = await db
-    .insert(organizations)
-    .values([
-      { name: 'Fábrica (demonstração)', kind: 'factory' },
-      { name: 'Cliente Exemplo', kind: 'client' },
-    ])
-    .returning();
-  const passwordHash = await hashPassword(DEMO_PASSWORD);
-  const rows = await db
-    .insert(users)
-    .values(
-      DEMO_USERS.map((u) => ({ ...u, orgId: u.role === 'client' ? client!.id : factory!.id, passwordHash })),
-    )
-    .returning({ id: users.id, role: users.role });
-  const leader = rows.find((u) => u.role === 'leader')!;
-  await seedDemoProject(db, { accessOrgIds: [client!.id], leaderIds: [leader.id] });
-  return { created: true };
+  return db.transaction(async (tx) => {
+    const [factory, client] = await tx
+      .insert(organizations)
+      .values([
+        { name: 'Fábrica (demonstração)', kind: 'factory' },
+        { name: 'Cliente Exemplo', kind: 'client' },
+      ])
+      .returning();
+    const passwordHash = await hashPassword(DEMO_PASSWORD);
+    const rows = await tx
+      .insert(users)
+      .values(
+        DEMO_USERS.map((u) => ({
+          ...u,
+          orgId: u.role === 'client' ? client!.id : factory!.id,
+          passwordHash,
+        })),
+      )
+      .returning({ id: users.id, role: users.role });
+    const leader = rows.find((u) => u.role === 'leader')!;
+    await seedDemoProject(tx as unknown as Db, {
+      accessOrgIds: [client!.id],
+      leaderIds: [leader.id],
+    });
+    return { created: true };
+  });
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  if (process.env.NODE_ENV === 'production') {
+    console.error('O seed de demonstração não roda em produção.');
+    process.exit(1);
+  }
   const config = loadConfig();
   const { db, pool } = createDb(config.databaseUrl);
   try {

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
 import { organizations, progressSnapshots, projects, users } from '../src/db/schema.js';
 import { runDailySnapshots } from '../src/jobs/daily-snapshots.js';
+import { upsertTodaySnapshots } from '../src/services/snapshots.js';
 import { runSeed } from '../src/seed/cli.js';
 import { seedWorld, type World } from './factories.js';
 import { createTestContext, loginAs, type TestContext } from './helpers.js';
@@ -33,6 +34,21 @@ describe('snapshot diário', () => {
     expect(await runDailySnapshots(t.db, '2026-12-13')).toBe(2);
     expect(await countFor(w.projectA.id)).toBe(6);
     expect(await countFor(w.projectB.id)).toBe(before);
+  });
+
+  it('um projeto com falha não impede os demais', async () => {
+    const errors: unknown[] = [];
+    const n = await runDailySnapshots(t.db, '2026-12-13', {
+      snapshot: async (tx, id, today) => {
+        if (id === w.projectA.id) throw new Error('falha forçada');
+        await upsertTodaySnapshots(tx, id, today);
+      },
+      log: (_id, err) => errors.push(err),
+    });
+    expect(n).toBe(1);
+    expect(errors).toHaveLength(1);
+    expect(await countFor(w.projectA.id)).toBe(0);
+    expect(await countFor(w.projectB.id)).toBeGreaterThan(0);
   });
 
   it('projeto entregue não recebe snapshot', async () => {
