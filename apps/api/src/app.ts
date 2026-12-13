@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { authPlugin } from './auth/plugin.js';
 import { authRoutes } from './auth/routes.js';
 import { adminRoutes } from './routes/admin.js';
+import { structureRoutes } from './routes/structure.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { httpError, registerErrorHandling } from './errors.js';
@@ -53,6 +54,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(authPlugin);
   await app.register(authRoutes);
   await app.register(adminRoutes);
+  await app.register(structureRoutes);
 
   app.get('/api/health', async () => {
     await deps.db.execute(sql`select 1`);

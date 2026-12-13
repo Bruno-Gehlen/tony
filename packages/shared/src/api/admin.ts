@@ -2,7 +2,15 @@ import { z } from 'zod';
 import { Role } from './auth.js';
 
 const UUID = z.string().uuid('Identificador inválido.');
-export const IsoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use o formato AAAA-MM-DD.');
+const isRealDate = (s: string): boolean => {
+  const [y, m, d] = s.split('-').map(Number) as [number, number, number];
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+};
+export const IsoDateSchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use o formato AAAA-MM-DD.')
+  .refine(isRealDate, 'Data inexistente.');
 export const ProjectStatusSchema = z.enum(['design', 'manufacturing', 'assembly', 'testing', 'delivered']);
 
 export const OrgCreate = z.object({
