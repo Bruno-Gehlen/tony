@@ -92,7 +92,7 @@ Cada arquivo de `routes/` só traduz HTTP: valida a entrada, chama `loadProject`
 
 ---
 
-### Tarefa 1: Monorepo e `@tony/shared` (datas, cálculo e dados de demonstração)
+### Task 1: Monorepo e `@tony/shared` (datas, cálculo e dados de demonstração)
 
 **Arquivos:**
 - Criar: `package.json`, `pnpm-workspace.yaml`, `tsconfig.base.json`, `vitest.config.ts`, `.nvmrc` (`22`)
@@ -320,7 +320,7 @@ it('estrutura incompleta nunca dá NaN', () => {
 
 ---
 
-### Tarefa 2: Infra local, esqueleto da API e esquema do banco
+### Task 2: Infra local, esqueleto da API e esquema do banco
 
 **Arquivos:**
 - Criar: `infra/docker-compose.yml`, `.env.example`
@@ -437,7 +437,7 @@ it('erro desconhecido vira 404 no formato padrão', async () => {
 
 ---
 
-### Tarefa 3: Login, sessão e proteção CSRF
+### Task 3: Login, sessão e proteção CSRF
 
 **Arquivos:**
 - Criar: `apps/api/src/auth/{passwords,sessions,plugin,routes}.ts`, `packages/shared/src/api/auth.ts`
@@ -491,7 +491,7 @@ it('POST sem X-Requested-With é recusado', ...)                             // 
 
 ---
 
-### Tarefa 4: E-mail, convites e redefinição de senha
+### Task 4: E-mail, convites e redefinição de senha
 
 **Arquivos:**
 - Criar: `apps/api/src/mail/mailer.ts`, `apps/api/src/auth/tokens.ts`
@@ -558,7 +558,7 @@ it('aceitar convite define a senha e já entra', ...)                           
 
 ---
 
-### Tarefa 5: Papéis, isolamento entre clientes e cadastros
+### Task 5: Papéis, isolamento entre clientes e cadastros
 
 **Arquivos:**
 - Criar: `apps/api/src/access/guard.ts`, `apps/api/src/routes/admin.ts`, `apps/api/src/seed/insert.ts`, `packages/shared/src/api/admin.ts`
@@ -634,7 +634,7 @@ Os testes de isolamento (`it.each`) ficam numa lista exportada, `ISOLATION_ROUTE
 
 ---
 
-### Tarefa 6: Estrutura do projeto e planejamento
+### Task 6: Estrutura do projeto e planejamento
 
 **Arquivos:**
 - Criar: `apps/api/src/routes/structure.ts`, `apps/api/src/services/planning.ts`, `packages/shared/src/api/structure.ts`
@@ -687,7 +687,7 @@ it('item com peso 0 sai da média', ...)                                // PATCH
 
 ---
 
-### Tarefa 7: Mudanças na hora (etapas, checklist e notas), com feed e snapshot
+### Task 7: Mudanças na hora (etapas, checklist e notas), com feed e snapshot
 
 **Arquivos:**
 - Criar: `apps/api/src/services/{changes,feed,snapshots,project-data,stages,tasks}.ts`, `apps/api/src/routes/editing.ts`, `packages/shared/src/api/editing.ts`
@@ -781,7 +781,7 @@ it('percent 101 → 400', ...)
 
 ---
 
-### Tarefa 8: Desfazer, histórico e restaurar
+### Task 8: Desfazer, histórico e restaurar
 
 **Arquivos:**
 - Criar: `apps/api/src/services/history.ts`, `apps/api/src/routes/history.ts`
@@ -833,7 +833,7 @@ it('cliente não vê o histórico', ...)                          // clientUserA
 
 ---
 
-### Tarefa 9: Leitura (visão geral, curva, feed e detalhe do item) e projeto de demonstração
+### Task 9: Leitura (visão geral, curva, feed e detalhe do item) e projeto de demonstração
 
 **Arquivos:**
 - Criar: `apps/api/src/services/{kpis,curve}.ts`, `apps/api/src/routes/reading.ts`, `apps/api/src/seed/demo.ts`, `packages/shared/src/api/overview.ts`
@@ -932,7 +932,7 @@ it('feed paginado do mais novo para o mais antigo', ...)
 
 ---
 
-### Tarefa 10: Tempo real (SSE com LISTEN/NOTIFY)
+### Task 10: Tempo real (SSE com LISTEN/NOTIFY)
 
 **Arquivos:**
 - Criar: `apps/api/src/realtime/{pg-bus,stream}.ts`
@@ -972,7 +972,7 @@ it('duas instâncias da API compartilham eventos pelo Postgres', ...) // app1 e 
 
 ---
 
-### Tarefa 11: Fotos e documentos
+### Task 11: Fotos e documentos
 
 **Arquivos:**
 - Criar: `apps/api/src/storage/{storage,s3,memory}.ts`, `apps/api/src/services/{photos,documents}.ts`, `apps/api/src/routes/files.ts`, `packages/shared/src/api/files.ts`
@@ -1039,7 +1039,7 @@ it('documento: enviar, listar e baixar', ...)          // download → 302 com l
 
 ---
 
-### Tarefa 12: Marcos e pendências do cliente
+### Task 12: Marcos e pendências do cliente
 
 **Arquivos:**
 - Criar: `apps/api/src/routes/{milestones,pendings}.ts`, com os schemas em `packages/shared/src/api/structure.ts`
@@ -1076,7 +1076,7 @@ it('a entrega prevista acompanha o marco final', ...)       // PATCH forecast do
 
 ---
 
-### Tarefa 13: Planilha (exportação e importação do planejamento)
+### Task 13: Planilha (exportação e importação do planejamento)
 
 **Arquivos:**
 - Criar: `apps/api/src/export/{xlsx,planning-io}.ts`, `apps/api/src/routes/spreadsheet.ts`
@@ -1133,7 +1133,7 @@ it('pesos que não somam 100 voltam com a mensagem do planejamento', ...)    // 
 
 ---
 
-### Tarefa 14: Snapshot diário, histórico manual, seed e inicialização
+### Task 14: Snapshot diário, histórico manual, seed e inicialização
 
 **Arquivos:**
 - Criar: `apps/api/src/jobs/{daily-snapshots,scheduler}.ts`, `apps/api/src/routes/baseline.ts`, `apps/api/src/seed/cli.ts`
