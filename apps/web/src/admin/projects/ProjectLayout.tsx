@@ -13,6 +13,7 @@ import { NoAccess } from '../../auth/NoAccess';
 import { useMe } from '../../auth/session';
 import { api, ApiError } from '../../lib/api';
 import { qk } from '../../lib/query-keys';
+import { useProjectStream } from '../../lib/realtime';
 import { Badge } from '../../ui/Badge';
 import { Button } from '../../ui/Button';
 import { Dialog } from '../../ui/Dialog';
@@ -82,6 +83,7 @@ export function ProjectLayout() {
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
+  const { connected } = useProjectStream(projectId);
 
   const q = useQuery({
     queryKey: qk.project(projectId),
@@ -125,6 +127,11 @@ export function ProjectLayout() {
         <div className={styles.projectMeta}>
           <span>{`${project.city}/${project.state}`}</span>
           <Badge>{PROJECT_STATUS_LABEL[project.status]}</Badge>
+          {!connected && (
+            <span role="status" className={styles.reconnecting}>
+              Reconectando…
+            </span>
+          )}
         </div>
       </header>
       <div className={styles.projectActions}>

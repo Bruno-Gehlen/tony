@@ -51,3 +51,4 @@
 .checkList { display: flex; flex-direction: column; gap: 2px; }
 .personRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; min-height: 44px; padding: 6px 0; border-bottom: 1px solid var(--line); }
 .muted { color: var(--muted); }
+.reconnecting { font-size: 13px; color: var(--muted); }

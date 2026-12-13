@@ -7,6 +7,8 @@ import { renderWithProviders } from '../../../test/render';
 import { http, HttpResponse, server } from '../../../test/msw';
 import { adminUser, leaderUser } from '../../../test/fixtures';
 import { AppRoutes } from '../../router';
+import { act } from '@testing-library/react';
+import { FakeEventSource } from '../../../test/setup';
 import { PROJECT_TABS } from './ProjectLayout';
 
 function Probe() {
@@ -106,6 +108,18 @@ describe('painel: casca, lista e página do projeto', () => {
     expect(link).toHaveAttribute('href', '/p/0427');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
+  it('mostra "Reconectando…" só depois de um erro do stream e some ao reconectar', async () => {
+    projectHandlers();
+    renderWithProviders(<App />, { route: '/admin/projetos/proj-0427/itens', user: adminUser });
+    await screen.findByRole('navigation', { name: 'Abas do projeto' });
+    expect(FakeEventSource.last.url).toBe('/api/projects/proj-0427/stream');
+    expect(screen.queryByText('Reconectando…')).not.toBeInTheDocument();
+    act(() => FakeEventSource.last.emitError());
+    expect(screen.getByText('Reconectando…')).toBeInTheDocument();
+    act(() => FakeEventSource.last.emit('ready'));
+    expect(screen.queryByText('Reconectando…')).not.toBeInTheDocument();
   });
 
   it('líder em /admin/projetos/:id/planejamento vê "Você não tem acesso a esta área."', async () => {
