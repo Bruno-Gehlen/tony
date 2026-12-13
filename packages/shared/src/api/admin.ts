@@ -95,7 +95,12 @@ export const ProjectListItem = ProjectOut.pick({ id: true, code: true, name: tru
 export const ProjectListResponse = z.object({ projects: z.array(ProjectListItem) });
 
 export const ZoneOut = z.object({ id: z.string(), code: z.string(), name: z.string(), position: z.number() });
-export const ProjectDetailResponse = z.object({ project: ProjectOut, zones: z.array(ZoneOut) });
+export const ProjectDetailResponse = z.object({
+  project: ProjectOut,
+  zones: z.array(ZoneOut),
+  leaders: z.array(z.object({ id: z.string(), name: z.string(), email: z.string() })),
+  accessOrgs: z.array(z.object({ id: z.string(), name: z.string() })),
+});
 
 export const ProjectLeadersBody = z.object({ userIds: z.array(UUID) });
 export const ProjectAccessBody = z.object({ orgIds: z.array(UUID) });

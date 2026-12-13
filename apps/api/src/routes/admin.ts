@@ -238,13 +238,30 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     '/api/projects/:projectId',
     { schema: { params: ProjectParams, response: { 200: ProjectDetailResponse } } },
     async (request) => {
-      const project = await loadProject(app, requireUser(request), request.params.projectId, 'read');
+      const user = requireUser(request);
+      const project = await loadProject(app, user, request.params.projectId, 'read');
       const zoneRows = await db
         .select({ id: zones.id, code: zones.code, name: zones.name, position: zones.position })
         .from(zones)
         .where(eq(zones.projectId, project.id))
         .orderBy(asc(zones.position));
-      return { project: toProjectOut(project), zones: zoneRows };
+      const leaders = await db
+        .select({ id: users.id, name: users.name, email: users.email })
+        .from(projectLeaders)
+        .innerJoin(users, eq(users.id, projectLeaders.userId))
+        .where(eq(projectLeaders.projectId, project.id))
+        .orderBy(asc(users.name));
+      const accessOrgs = await db
+        .select({ id: organizations.id, name: organizations.name })
+        .from(projectAccess)
+        .innerJoin(organizations, eq(organizations.id, projectAccess.orgId))
+        .where(
+          user.role === 'client'
+            ? and(eq(projectAccess.projectId, project.id), eq(projectAccess.orgId, user.orgId))
+            : eq(projectAccess.projectId, project.id),
+        )
+        .orderBy(asc(organizations.name));
+      return { project: toProjectOut(project), zones: zoneRows, leaders, accessOrgs };
     },
   );
 

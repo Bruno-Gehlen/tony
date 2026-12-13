@@ -145,4 +145,35 @@ describe('cadastros', () => {
     });
     expect(unknown.statusCode).toBe(400);
   });
+  it('detalhe do projeto lista líderes e organizações com acesso', async () => {
+    const id = w.projectA.id;
+    expect((await req(w.admin, 'PUT', `/api/projects/${id}/leaders`, { userIds: [w.otherLeader.id, w.leader.id] })).statusCode).toBe(204);
+    expect((await req(w.admin, 'PUT', `/api/projects/${id}/access`, { orgIds: [w.clientB.id, w.clientA.id] })).statusCode).toBe(204);
+    const body = (await req(w.admin, 'GET', `/api/projects/${id}`)).json();
+    expect(body.leaders).toEqual([
+      { id: w.leader.id, name: 'Lia Líder', email: 'leader@exemplo.com' },
+      { id: w.otherLeader.id, name: 'Otto Líder', email: 'otherleader@exemplo.com' },
+    ]);
+    expect(body.accessOrgs).toEqual([
+      { id: w.clientA.id, name: 'Prefeitura A' },
+      { id: w.clientB.id, name: 'Prefeitura B' },
+    ]);
+  });
+
+  it('cliente só vê a própria organização em accessOrgs', async () => {
+    const id = w.projectA.id;
+    await req(w.admin, 'PUT', `/api/projects/${id}/access`, { orgIds: [w.clientA.id, w.clientB.id] });
+    const body = (await req(w.clientUserA, 'GET', `/api/projects/${id}`)).json();
+    expect(body.accessOrgs).toEqual([{ id: w.clientA.id, name: 'Prefeitura A' }]);
+    expect(body.leaders).toEqual([{ id: w.leader.id, name: 'Lia Líder', email: 'leader@exemplo.com' }]);
+  });
+
+  it('projeto sem líderes e sem acesso devolve listas vazias', async () => {
+    const id = w.projectA.id;
+    await req(w.admin, 'PUT', `/api/projects/${id}/leaders`, { userIds: [] });
+    await req(w.admin, 'PUT', `/api/projects/${id}/access`, { orgIds: [] });
+    const body = (await req(w.admin, 'GET', `/api/projects/${id}`)).json();
+    expect(body.leaders).toEqual([]);
+    expect(body.accessOrgs).toEqual([]);
+  });
 });
