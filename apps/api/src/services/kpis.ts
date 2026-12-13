@@ -21,9 +21,14 @@ export const FUNNEL_DONE_LABEL = 'Concluído';
 const DUE_SOON_DAYS = 7;
 const SPARK_POINTS = 12;
 
-export function milestoneStatus(m: Pick<MilestoneRow, 'plannedDate' | 'forecastDate' | 'actualDate'>): 'done' | 'on_track' | 'at_risk' {
+export function milestoneStatus(
+  m: Pick<MilestoneRow, 'plannedDate' | 'forecastDate' | 'actualDate'>,
+  today: IsoDate,
+): 'done' | 'on_track' | 'at_risk' {
   if (m.actualDate) return 'done';
-  if ((m.forecastDate ?? m.plannedDate) > m.plannedDate) return 'at_risk';
+  const expected = m.forecastDate ?? m.plannedDate;
+  // previsão depois do planejado, ou data esperada já vencida sem realização
+  if (expected > m.plannedDate || expected < today) return 'at_risk';
   return 'on_track';
 }
 
@@ -49,7 +54,7 @@ export function stageFunnel(items: ItemCalc[], summary: ProjectSummary): Overvie
 }
 
 /** Cronograma de campo por zona com itens. */
-export function fieldSchedule(items: ItemCalc[], zoneIds: string[]): OverviewResponse['fieldSchedule'] {
+export function fieldSchedule(items: ItemCalc[], zoneIds: string[], today: IsoDate): OverviewResponse['fieldSchedule'] {
   const rows: OverviewResponse['fieldSchedule'] = [];
   for (const zoneId of zoneIds) {
     const inZone = items.filter((i) => i.zoneId === zoneId);
@@ -58,7 +63,7 @@ export function fieldSchedule(items: ItemCalc[], zoneIds: string[]): OverviewRes
     const plannedStart = minDate(...field.map((s) => s.plannedStart));
     const plannedEnd = maxDate(...inZone.map((i) => i.stages.at(-1)?.plannedEnd ?? null));
     const actualStart = minDate(...field.map((s) => s.actualStart));
-    const forecastEnd = maxDate(...inZone.map((i) => itemForecastEnd(i.stages)));
+    const forecastEnd = maxDate(...inZone.map((i) => itemForecastEnd(i.stages, today)));
     const deviationDays = plannedEnd && forecastEnd ? daysBetween(plannedEnd, forecastEnd) : null;
     rows.push({ zoneId, plannedStart, plannedEnd, actualStart, forecastEnd, deviationDays, situation: situationOf(deviationDays) });
   }

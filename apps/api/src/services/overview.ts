@@ -140,7 +140,7 @@ export async function buildOverview(app: FastifyInstance, user: SessionUser, pro
         actualDate: m.actualDate,
         note: m.note,
         position: m.position,
-        status: milestoneStatus(m),
+        status: milestoneStatus(m, today),
       })),
     pendings: pendingRows.map((p) => ({
       id: p.id,
@@ -161,7 +161,7 @@ export async function buildOverview(app: FastifyInstance, user: SessionUser, pro
       today,
     }),
     stageFunnel: stageFunnel(input.items, summary),
-    fieldSchedule: fieldSchedule(input.items, rows.zones.map((z) => z.id)),
+    fieldSchedule: fieldSchedule(input.items, rows.zones.map((z) => z.id), today),
     feed,
   };
 }

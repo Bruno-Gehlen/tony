@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { DEMO_PROJECT, demoItemCalc, summarizeProject } from '@tony/shared';
+import { curvePoints, MAX_CURVE_POINTS } from '../src/services/curve.js';
 import { eq } from 'drizzle-orm';
 import { progressSnapshots, projects } from '../src/db/schema.js';
 import { seedDemoProject } from '../src/seed/demo.js';
@@ -32,6 +34,34 @@ const curve = async () => {
 };
 
 describe('curva', () => {
+  it('previsão muito distante não gera milhares de pontos', () => {
+    const input = {
+      items: DEMO_PROJECT.items.map(demoItemCalc),
+      zones: DEMO_PROJECT.zones.map((z) => ({ id: z.code })),
+      finalMilestoneDate: '2100-12-31',
+      contractDelivery: '2027-03-15',
+      today: '2026-12-13',
+    };
+    const summary = summarizeProject(input);
+    expect(summary.forecastDelivery).toBe('2100-12-31');
+    const points = curvePoints(input, summary, [], '2026-06-02');
+    expect(points.length).toBeLessThanOrEqual(MAX_CURVE_POINTS + 1);
+    expect(points.map((p) => p.date)).toContain('2026-12-13');
+    expect(points[0]!.date).toBe('2026-07-23');
+  });
+
+  it('previsão de etapa fora de 2000–2100 é recusada com mensagem', async () => {
+    const res = await t.app.inject({
+      method: 'PATCH',
+      url: `/api/stages/${demo.stageIds['CT-01:4']}`,
+      headers: await loginAs(t.app, w.leader),
+      payload: { forecastEnd: '3026-01-01' },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error.fields.forecastEnd).toBe('Use uma data entre 2000 e 2100.');
+    expect((await curve()).points.length).toBeLessThan(100);
+  });
+
   it('grade semanal do primeiro início planejado até a entrega prevista, com hoje a mais', async () => {
     const body = await curve();
     expect(body.today).toBe('2026-12-13');

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_PROJECT, demoItemCalc } from '../src/demo.js';
 import {
   displayPercent,
+  itemDeviationDays,
+  itemForecastEnd,
   itemPercent,
   itemVisualState,
   plannedPercentAt,
@@ -67,5 +69,42 @@ describe('progresso', () => {
     expect(s.percent).toBeNull();
     expect(s.zones[0]!.percent).toBeNull();
     expect(s.forecastDelivery).toBeNull();
+  });
+  describe('item atrasado sem previsão nova', () => {
+    const base = item('CT-01').stages.map((st) => ({ ...st }));
+    const withLast = (over: Partial<(typeof base)[number]>, percent = 50) => {
+      const s = base.map((st) => ({ ...st }));
+      s[s.length - 1] = { ...s[s.length - 1]!, percent, actualEnd: null, forecastEnd: null, ...over };
+      return s;
+    };
+    const today = '2026-12-13';
+
+    it('fim planejado já passou e não há previsão: previsão efetiva é hoje', () => {
+      const s = withLast({ plannedEnd: '2026-12-10' });
+      expect(itemForecastEnd(s, today)).toBe('2026-12-13');
+      expect(itemDeviationDays(s, today)).toBe(3);
+    });
+    it('previsão informada que já passou também vira hoje', () => {
+      const s = withLast({ plannedEnd: '2026-11-30', forecastEnd: '2026-12-01' });
+      expect(itemForecastEnd(s, today)).toBe('2026-12-13');
+      expect(itemDeviationDays(s, today)).toBe(13);
+    });
+    it('na fronteira: fim planejado hoje ou amanhã fica como está', () => {
+      expect(itemDeviationDays(withLast({ plannedEnd: '2026-12-13' }), today)).toBe(0);
+      expect(itemForecastEnd(withLast({ plannedEnd: '2026-12-14' }), today)).toBe('2026-12-14');
+      expect(itemDeviationDays(withLast({ plannedEnd: '2026-12-12' }), today)).toBe(1);
+    });
+    it('item concluído usa a data realizada, mesmo no passado', () => {
+      const s = base.map((st) => ({ ...st, percent: 100 }));
+      s[s.length - 1] = { ...s[s.length - 1]!, plannedEnd: '2026-12-01', actualEnd: '2026-12-03' };
+      expect(itemForecastEnd(s, today)).toBe('2026-12-03');
+      expect(itemDeviationDays(s, today)).toBe(2);
+    });
+    it('summarizeProject usa o hoje para a situação', () => {
+      const it0 = { ...item('CT-01'), stages: withLast({ plannedEnd: '2026-12-01' }) };
+      const s = summarizeProject({ items: [it0], zones: [], finalMilestoneDate: null, contractDelivery: null, today });
+      expect(s.items[0]!.forecastEnd).toBe('2026-12-13');
+      expect([s.items[0]!.deviationDays, s.items[0]!.situation]).toEqual([12, 'late']);
+    });
   });
 });

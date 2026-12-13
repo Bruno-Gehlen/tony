@@ -1,5 +1,6 @@
 import {
   addDays,
+  daysBetween,
   maxDate,
   minDate,
   plannedPercentAt,
@@ -15,6 +16,8 @@ import { progressSnapshots } from '../db/schema.js';
 import { loadProjectCalc, type DbOrTx } from './project-data.js';
 
 export const CURVE_STEP_DAYS = 7;
+/** Teto de pontos da grade (proteção contra datas muito distantes); a grade alarga o passo, em semanas. */
+export const MAX_CURVE_POINTS = 1000;
 
 export interface ProjectSnapshot {
   date: IsoDate;
@@ -42,8 +45,10 @@ export function curvePoints(
   const start = minDate(...stages.map((s) => s.plannedStart)) ?? contractDate;
   const end = maxDate(start, ...stages.map((s) => s.plannedEnd), summary.forecastDelivery);
 
+  const span = end === null ? 0 : Math.max(0, daysBetween(start, end));
+  const step = CURVE_STEP_DAYS * Math.max(1, Math.ceil(span / (CURVE_STEP_DAYS * (MAX_CURVE_POINTS - 1))));
   const dates: IsoDate[] = [];
-  for (let d = start; end !== null && d <= end; d = addDays(d, CURVE_STEP_DAYS)) dates.push(d);
+  for (let d = start; end !== null && d <= end && dates.length < MAX_CURVE_POINTS; d = addDays(d, step)) dates.push(d);
   if (!dates.includes(today)) {
     dates.push(today);
     dates.sort();

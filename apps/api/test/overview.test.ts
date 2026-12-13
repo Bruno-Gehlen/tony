@@ -1,7 +1,7 @@
 import { displayPercent } from '@tony/shared';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { projects } from '../src/db/schema.js';
+import { itemStages, projects } from '../src/db/schema.js';
 import { seedDemoProject } from '../src/seed/demo.js';
 import { seedWorld, type World } from './factories.js';
 import { createTestContext, loginAs, type TestContext } from './helpers.js';
@@ -114,6 +114,19 @@ describe('visão geral', () => {
     const row = fieldSchedule.find((r: { zoneId: string }) => r.zoneId === z3.id);
     // fim planejado = maior fim da última etapa (BR-01, 05/02); previsão = maior fim previsto (BR-01, 12/02)
     expect(row).toMatchObject({ plannedEnd: '2027-02-05', forecastEnd: '2027-02-12', deviationDays: 7, situation: 'late' });
+  });
+
+  it('item não concluído com fim vencido e sem previsão nova: previsão efetiva é hoje', async () => {
+    const itemId = demo.itemIds['BR-01']!;
+    const stages = await t.db.select().from(itemStages).where(eq(itemStages.itemId, itemId));
+    const last = stages.sort((a, b) => a.position - b.position).at(-1)!;
+    await t.db.update(itemStages).set({ plannedEnd: '2026-12-01', forecastEnd: null }).where(eq(itemStages.id, last.id));
+    const body = await overview();
+    const br = itemByTag(body, 'BR-01');
+    expect(br).toMatchObject({ forecastEnd: '2026-12-13', deviationDays: 12, situation: 'late' });
+    const z3 = body.zones.find((z: { code: string }) => z.code === 'Z3');
+    const row = body.fieldSchedule.find((r: { zoneId: string }) => r.zoneId === z3.id);
+    expect(row.forecastEnd).toBe('2027-01-30'); // os outros itens da zona terminam depois de hoje
   });
 
   it('item com peso 0 não conta', async () => {

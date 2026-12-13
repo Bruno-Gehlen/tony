@@ -168,6 +168,23 @@ describe('importação do planejamento', () => {
     ]);
   });
 
+  it('data fora de 2000–2100 ou serial enorme na planilha é erro da linha, não 500', async () => {
+    const buf = await planningWb((rows) => {
+      findRow(rows, 'CT-01', 'Montagem em campo').getCell(6).value = 1e12;
+      findRow(rows, 'CT-01', 'Testes').getCell(6).value = 2_000_000;
+    });
+    const res = await upload(w.admin, '?apply=1', 'plano.xlsx', buf);
+    expect(res.statusCode).toBe(400);
+    expect(res.json().errors.map((e: { message: string }) => e.message.replace(/^Linha \d+: /, ''))).toEqual([
+      'data inválida em Fim planejado.',
+      'data inválida em Fim planejado.',
+    ]);
+    const csv = 'Tag,Item,Etapa,Peso,Início planejado,Fim planejado\nCT-01,x,Montagem em campo,40,01/01/2027,30/01/3026\n';
+    const r2 = await upload(w.admin, '?apply=1', 'plano.csv', csv);
+    expect(r2.statusCode).toBe(400);
+    expect(r2.json().errors[0].message).toBe('Linha 2: data inválida em Fim planejado.');
+  });
+
   it('pesos que não somam 100 voltam com a mensagem do planejamento', async () => {
     const csv = 'Tag,Item,Etapa,Peso,Início planejado,Fim planejado\nCT-01,x,Montagem em campo,50,,\n';
     const res = await upload(w.admin, '?apply=1', 'plano.csv', csv);

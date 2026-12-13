@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { Role } from './auth.js';
+import { isYearInRange } from '../dates.js';
 
 const UUID = z.string().uuid('Identificador inválido.');
 const isRealDate = (s: string): boolean => {
@@ -10,7 +11,8 @@ const isRealDate = (s: string): boolean => {
 export const IsoDateSchema = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'Use o formato AAAA-MM-DD.')
-  .refine(isRealDate, 'Data inexistente.');
+  .refine(isRealDate, 'Data inexistente.')
+  .refine((s) => isYearInRange(Number(s.slice(0, 4))), 'Use uma data entre 2000 e 2100.');
 export const ProjectStatusSchema = z.enum(['design', 'manufacturing', 'assembly', 'testing', 'delivered']);
 
 export const OrgCreate = z.object({

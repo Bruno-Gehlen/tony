@@ -59,15 +59,21 @@ export function itemVisualState(stages: StageCalc[]): VisualState {
   return stages[i]!.visual;
 }
 
-export function itemForecastEnd(stages: StageCalc[]): IsoDate | null {
+/**
+ * Previsão de término do item. Item ainda não concluído não pode terminar no passado:
+ * a previsão efetiva é `max(realizado ?? previsto ?? planejado, hoje)`.
+ */
+export function itemForecastEnd(stages: StageCalc[], today: IsoDate): IsoDate | null {
   const last = stages[stages.length - 1];
   if (!last) return null;
-  return last.actualEnd ?? last.forecastEnd ?? last.plannedEnd;
+  const base = last.actualEnd ?? last.forecastEnd ?? last.plannedEnd;
+  if (base === null || currentStageIndex(stages) === null) return base;
+  return maxDate(base, today);
 }
 
-export function itemDeviationDays(stages: StageCalc[]): number | null {
+export function itemDeviationDays(stages: StageCalc[], today: IsoDate): number | null {
   const last = stages[stages.length - 1];
-  const forecast = itemForecastEnd(stages);
+  const forecast = itemForecastEnd(stages, today);
   if (!last || !last.plannedEnd || !forecast) return null;
   return daysBetween(last.plannedEnd, forecast);
 }
@@ -120,14 +126,14 @@ export function summarizeProject(input: {
 }): ProjectSummary {
   const { items, zones, finalMilestoneDate, contractDelivery, today } = input;
   const rows = items.map((it) => {
-    const deviationDays = itemDeviationDays(it.stages);
+    const deviationDays = itemDeviationDays(it.stages, today);
     const summary: ItemSummary = {
       id: it.id,
       percent: itemPercent(it.stages),
       plannedPercent: plannedPercentAt(it.stages, today),
       currentStage: currentStageIndex(it.stages),
       visual: itemVisualState(it.stages),
-      forecastEnd: itemForecastEnd(it.stages),
+      forecastEnd: itemForecastEnd(it.stages, today),
       deviationDays,
       situation: situationOf(deviationDays),
     };

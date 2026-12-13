@@ -51,6 +51,20 @@ describe('marcos', () => {
     expect(o.milestones.find((x: { id: string }) => x.id === m.id).status).toBe('at_risk');
   });
 
+  it('marco vencido sem data realizada fica em risco; vencendo hoje ainda está no prazo', async () => {
+    const m = await byName('Testes e comissionamento');
+    const status = async () => (await overview()).milestones.find((x: { id: string }) => x.id === m.id).status;
+    expect((await req(w.admin, 'PATCH', `/api/milestones/${m.id}`, { plannedDate: '2026-12-10', forecastDate: null })).statusCode).toBe(200);
+    expect(await status()).toBe('at_risk');
+    await req(w.admin, 'PATCH', `/api/milestones/${m.id}`, { plannedDate: '2026-12-13' });
+    expect(await status()).toBe('on_track');
+    // previsão antes do planejado, mas já vencida
+    await req(w.admin, 'PATCH', `/api/milestones/${m.id}`, { plannedDate: '2027-01-10', forecastDate: '2026-12-12' });
+    expect(await status()).toBe('at_risk');
+    await req(w.admin, 'PATCH', `/api/milestones/${m.id}`, { actualDate: '2026-12-12' });
+    expect(await status()).toBe('done');
+  });
+
   it('a entrega prevista acompanha o marco final', async () => {
     const final = await byName('Entrega e operação assistida');
     const res = await req(w.admin, 'PATCH', `/api/milestones/${final.id}`, { forecastDate: '2027-03-25' });
