@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { hasWebGL2 } from '../../lib/webgl';
 import { DataView } from '../data/DataView';
+import { HoloErrorBoundary } from './HoloErrorBoundary';
 import { ModeSwitchSlot } from '../mode-slot';
 import { useClientProject } from '../use-client-project';
 import { useTrackingUrl, type TrackingMode } from './use-tracking-url';
@@ -35,7 +36,7 @@ export function TrackingPage() {
   const data = overview.data!;
   const url = useTrackingUrl();
 
-  // Contexto WebGL perdido durante o uso: mesma saída de quando não há WebGL.
+  // Contexto WebGL perdido durante o uso (ou o pedaço do holograma falhou): mesma saída de quando não há WebGL.
   const [contextLost, setContextLost] = useState(false);
   const onContextLost = useCallback(() => setContextLost(true), []);
 
@@ -100,15 +101,17 @@ export function TrackingPage() {
       {holoMounted && !unavailable && (
         <div className={holoClass} hidden={mode !== 'holo' && !leaving}>
           <section aria-label="Holograma" data-active={mode === 'holo'}>
-            <Suspense fallback={<p role="status">Carregando o holograma…</p>}>
-              <HologramView
-                projectId={projectId}
-                overview={data}
-                active={mode === 'holo'}
-                tracking={url}
-                onContextLost={onContextLost}
-              />
-            </Suspense>
+            <HoloErrorBoundary onError={onContextLost}>
+              <Suspense fallback={<p role="status">Carregando o holograma…</p>}>
+                <HologramView
+                  projectId={projectId}
+                  overview={data}
+                  active={mode === 'holo'}
+                  tracking={url}
+                  onContextLost={onContextLost}
+                />
+              </Suspense>
+            </HoloErrorBoundary>
           </section>
         </div>
       )}

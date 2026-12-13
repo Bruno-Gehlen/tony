@@ -9,6 +9,27 @@ import { useTrackingUrl } from './use-tracking-url';
 
 vi.mock('../../lib/webgl', () => ({ hasWebGL2: vi.fn(() => true) }));
 
+// Falhas simuladas do holograma: pedaço do HUD ou canvas 3D que lança ao renderizar.
+const crash = vi.hoisted(() => ({ view: false, canvas: false }));
+
+// Testes de DOM não carregam Three.js: o canvas é um dublê.
+vi.mock('../hologram/HoloCanvas', () => {
+  function HoloCanvasDouble() {
+    if (crash.canvas) throw new Error('falha no 3D');
+    return <div data-testid="holo-canvas" />;
+  }
+  return { default: HoloCanvasDouble, HoloCanvas: HoloCanvasDouble };
+});
+
+vi.mock('../hologram/HologramView', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../hologram/HologramView')>();
+  function HologramViewMaybeCrash(props: Parameters<typeof actual.HologramView>[0]) {
+    if (crash.view) throw new Error('falha ao carregar o holograma');
+    return <actual.HologramView {...props} />;
+  }
+  return { ...actual, default: HologramViewMaybeCrash };
+});
+
 const NO_WEBGL = 'Seu navegador não conseguiu abrir o holograma. Mostrando os dados.';
 const NO_MODEL = 'O modelo 3D desta usina ainda não está disponível.';
 
@@ -179,5 +200,30 @@ describe('useTrackingUrl', () => {
     await userEvent.click(screen.getByRole('button', { name: 'item nos dados' }));
     expect(state()).toEqual(['dados', 'CT-02', null, 'holo']);
     expect(router.state.historyAction).toBe('PUSH');
+  });
+});
+
+describe('Acompanhamento: falha no holograma', () => {
+  beforeEach(() => vi.mocked(hasWebGL2).mockReturnValue(true));
+  afterEach(() => {
+    crash.view = false;
+    crash.canvas = false;
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ['o HUD do holograma', 'view'],
+    ['o canvas 3D', 'canvas'],
+  ] as const)('%s lança ao renderizar: abre o modo Dados com o aviso, sem tela em branco', async (_, where) => {
+    // O React relata no console o erro que a fronteira pegou.
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    crash[where] = true;
+    renderClient('/p/0427');
+    expect(await screen.findByText(NO_WEBGL)).toBeInTheDocument();
+    expect(await dataButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(await holoButton()).toBeDisabled();
+    expect(holoRegion()).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: overviewFixture.project.name })).toBeInTheDocument();
+    expect(consoleError).toHaveBeenCalled();
   });
 });

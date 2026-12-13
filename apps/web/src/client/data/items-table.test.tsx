@@ -10,6 +10,8 @@ import { ItemsTable } from './ItemsTable';
 import { Pendings } from './Pendings';
 
 vi.mock('../../lib/webgl', () => ({ hasWebGL2: vi.fn(() => false) }));
+// Testes de DOM não carregam Three.js: o canvas é um dublê.
+vi.mock('../hologram/HoloCanvas', () => ({ default: () => <div data-testid="holo-canvas" /> }));
 
 type Zone = OverviewResponse['zones'][number];
 

@@ -4,6 +4,7 @@ import type { OverviewResponse } from '@tony/shared';
 import { useIsMobile } from '../../lib/use-media';
 import { ItemDetailPanel } from '../detail/ItemDetailPanel';
 import { ZoneDetailPanel } from '../detail/ZoneDetailPanel';
+import { HoloErrorBoundary } from '../tracking/HoloErrorBoundary';
 import type { TrackingUrl } from '../tracking/use-tracking-url';
 import type { HoloSelection } from './HoloCanvas';
 import { FeedPanel } from './panels/FeedPanel';
@@ -133,19 +134,21 @@ export function HologramView({ projectId, overview, active, tracking, onContextL
   return (
     <div className={rootClass}>
       <div className={styles.canvas}>
-        <Suspense fallback={null}>
-          <HoloCanvas
-            scene={scene}
-            paint={paint}
-            selected={selected}
-            hoveredTag={hoveredTag}
-            onHover={setHoveredTag}
-            onPick={onPick}
-            active={active}
-            mobile={mobile}
-            onContextLost={onContextLost}
-          />
-        </Suspense>
+        <HoloErrorBoundary onError={onContextLost}>
+          <Suspense fallback={null}>
+            <HoloCanvas
+              scene={scene}
+              paint={paint}
+              selected={selected}
+              hoveredTag={hoveredTag}
+              onHover={setHoveredTag}
+              onPick={onPick}
+              active={active}
+              mobile={mobile}
+              onContextLost={onContextLost}
+            />
+          </Suspense>
+        </HoloErrorBoundary>
       </div>
 
       {mobile ? (
