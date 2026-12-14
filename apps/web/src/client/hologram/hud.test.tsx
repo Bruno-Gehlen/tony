@@ -342,6 +342,20 @@ describe('HUD do holograma', () => {
     expect(screen.queryByRole('dialog', { name: 'Detalhe do item' })).not.toBeInTheDocument();
   });
 
+  it('celular: a gaveta de detalhe recebe o foco ao abrir e devolve ao fechar', async () => {
+    mockMobile(true);
+    setup('/p/0427?modo=holo');
+    await hud();
+    const pick = screen.getByRole('button', { name: 'pick:CT-01' });
+    await userEvent.click(pick);
+    const sheet = await screen.findByRole('dialog', { name: 'Detalhe do item' });
+    await waitFor(() => expect(sheet).toContainElement(document.activeElement as HTMLElement));
+    await within(sheet).findByRole('heading', { name: 'Cabine de triagem' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Fechar gaveta' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Detalhe do item' })).not.toBeInTheDocument());
+    expect(pick).toHaveFocus();
+  });
+
   it('escondido no modo Dados, não mostra nem busca o detalhe do item', async () => {
     const itemRequests: string[] = [];
     const { router } = setup();

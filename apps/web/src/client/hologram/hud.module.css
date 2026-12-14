@@ -164,6 +164,7 @@
 .sheet {
   position: absolute;
   z-index: 4;
+  outline: none;
   left: 0;
   right: 0;
   bottom: 0;

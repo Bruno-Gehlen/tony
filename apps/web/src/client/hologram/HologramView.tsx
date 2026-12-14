@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { DEMO_PLANT } from '@tony/demo-model';
 import type { OverviewResponse } from '@tony/shared';
 import { useIsMobile } from '../../lib/use-media';
@@ -39,6 +39,34 @@ function isEditable(target: EventTarget | null): boolean {
     target instanceof HTMLTextAreaElement ||
     target instanceof HTMLSelectElement ||
     (target instanceof HTMLInputElement && !['button', 'checkbox', 'radio', 'submit', 'reset'].includes(target.type))
+  );
+}
+
+/**
+ * Celular: gaveta inferior com o detalhe. Ao abrir recebe o foco (o leitor de tela vai até ela) e,
+ * ao fechar, devolve o foco a quem o tinha. Trocar de zona para item mantém a gaveta e refaz o foco.
+ */
+function DetailSheet({ label, onClose, children }: { label: string; onClose(): void; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    return () => {
+      if (previous?.isConnected) previous.focus();
+    };
+  }, []);
+  useEffect(() => {
+    ref.current?.focus();
+  }, [label]);
+  return (
+    <section ref={ref} role="dialog" aria-label={label} tabIndex={-1} className={styles.sheet}>
+      <div className={styles.sheetBar}>
+        <span className={styles.handle} aria-hidden="true" />
+        <button type="button" className={styles.sheetClose} aria-label="Fechar gaveta" onClick={onClose}>
+          Fechar
+        </button>
+      </div>
+      <div className={styles.sheetBody}>{children}</div>
+    </section>
   );
 }
 
@@ -177,15 +205,9 @@ export function HologramView({ projectId, overview, active, tracking, onContextL
 
       {detail &&
         (mobile ? (
-          <section role="dialog" aria-label={detail.label} className={styles.sheet}>
-            <div className={styles.sheetBar}>
-              <span className={styles.handle} aria-hidden="true" />
-              <button type="button" className={styles.sheetClose} aria-label="Fechar gaveta" onClick={clearSelection}>
-                Fechar
-              </button>
-            </div>
-            <div className={styles.sheetBody}>{detail.body}</div>
-          </section>
+          <DetailSheet label={detail.label} onClose={clearSelection}>
+            {detail.body}
+          </DetailSheet>
         ) : (
           <section aria-label={detail.label} className={`${styles.hud} ${styles.detail}`}>
             {detail.body}
