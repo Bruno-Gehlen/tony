@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { overviewFixture } from '../../../test/fixtures';
+import { ctItem, itemDetailFixture, overviewFixture } from '../../../test/fixtures';
+import { http, HttpResponse, server } from '../../../test/msw';
 import { projectListItem, renderClient, type ClientProjectListItem } from '../../../test/client';
 import { renderWithProviders } from '../../../test/render';
 import { hasWebGL2 } from '../../lib/webgl';
@@ -152,6 +153,34 @@ describe('Acompanhamento: troca de modo', () => {
     // Clique na chave também alterna.
     await userEvent.click(await dataButton());
     await waitFor(() => expect(router.state.location.search).toBe('?modo=dados'));
+  });
+
+  it('tecla D não alterna com um diálogo ou uma gaveta aberta', async () => {
+    const xx = { ...ctItem, id: 'item-xx-99', tag: 'XX-99', name: 'Peça fora do modelo' };
+    server.use(http.get('/api/items/:id', () => HttpResponse.json({ ...itemDetailFixture, item: xx })));
+    const { router } = renderClient('/p/0427?modo=dados', { overview: { ...overviewFixture, items: [ctItem, xx] } });
+    expect(await dataButton()).toHaveAttribute('aria-pressed', 'true');
+
+    // "Ver todas" as atualizações: diálogo com o foco dentro.
+    await userEvent.click(await screen.findByRole('button', { name: 'Ver todas' }));
+    const dialog = await screen.findByRole('dialog', { name: /atualizações/i });
+    await waitFor(() => expect(dialog).toContainElement(document.activeElement as HTMLElement));
+    await userEvent.keyboard('d');
+    expect(router.state.location.search).toBe('?modo=dados');
+    expect(dialog).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    // Gaveta do detalhe (item sem peça no 3D): nem com o foco dentro, nem com o foco fora dela.
+    await userEvent.click(within(await screen.findByRole('row', { name: /XX-99/ })).getAllByRole('cell')[1]!);
+    const drawer = await screen.findByRole('dialog', { name: 'Detalhe do item' });
+    await within(drawer).findByRole('heading', { name: 'Peça fora do modelo' });
+    await userEvent.keyboard('d');
+    expect(router.state.location.search).toBe('?modo=dados&item=XX-99');
+    (document.activeElement as HTMLElement | null)?.blur();
+    await userEvent.keyboard('d');
+    expect(router.state.location.search).toBe('?modo=dados&item=XX-99');
+    expect(screen.getByRole('dialog', { name: 'Detalhe do item' })).toBeInTheDocument();
   });
 });
 

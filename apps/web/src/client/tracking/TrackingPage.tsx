@@ -66,7 +66,9 @@ export function TrackingPage() {
     if (unavailable) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'd' && e.key !== 'D') return;
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || isEditable(e.target)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.defaultPrevented || isEditable(e.target)) return;
+      // Com um diálogo, gaveta ou visualizador de fotos aberto, a tecla não troca o modo por baixo dele.
+      if (document.querySelector('[role="dialog"]')) return;
       setMode(mode === 'holo' ? 'dados' : 'holo');
     };
     window.addEventListener('keydown', onKey);
