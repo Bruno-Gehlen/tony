@@ -65,6 +65,18 @@ describe('estrutura do cliente (/p/:codigo)', () => {
     expect(FakeEventSource.instances).toHaveLength(0);
   });
 
+  it.each([403, 404])('overview %i (acesso retirado depois da lista) mostra "Projeto não encontrado."', async (status) => {
+    renderClient('/p/0427');
+    server.use(
+      http.get('/api/projects/:id/overview', () =>
+        HttpResponse.json({ error: { code: 'not_found', message: 'Projeto não encontrado' } }, { status }),
+      ),
+    );
+    expect(await screen.findByText('Projeto não encontrado.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar aos meus projetos' })).toHaveAttribute('href', '/p');
+    expect(screen.queryByRole('heading', { name: overviewFixture.project.name })).not.toBeInTheDocument();
+  });
+
   it('barra superior: marca, abas, espaço da chave e Sair', async () => {
     renderClient('/p/0427');
     const tabs = await screen.findByRole('navigation', { name: 'Abas do projeto' });

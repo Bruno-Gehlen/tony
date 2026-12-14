@@ -98,6 +98,34 @@ describe('ItemDetailPanel', () => {
     expect(onShowInData).toHaveBeenCalled();
   });
 
+  it('nota interna nunca aparece, mesmo mais recente e devolvida pela API (prévia de admin ou líder)', async () => {
+    setup({
+      ...itemDetailFixture,
+      notes: [
+        { id: 'n-c', text: 'Nota para o cliente', visibility: 'client', author: { name: 'Líder Demo' }, createdAt: '2026-12-10T10:00:00.000Z' },
+        { id: 'n-i', text: 'nota interna: custo extra do guindaste', visibility: 'internal', author: { name: 'Líder Demo' }, createdAt: '2026-12-12T10:00:00.000Z' },
+      ],
+    });
+    renderWithProviders(<ItemDetailPanel projectId={P} itemId={ctItem.id} onClose={() => {}} />);
+    expect(await screen.findByRole('heading', { name: 'Cabine de triagem' })).toBeInTheDocument();
+    expect(screen.getByText('Nota para o cliente')).toBeInTheDocument();
+    expect(screen.queryByText(/nota interna/)).not.toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('guindaste');
+  });
+
+  it('só notas internas: a seção "Nota da equipe" não aparece', async () => {
+    setup({
+      ...itemDetailFixture,
+      notes: [
+        { id: 'n-i', text: 'nota interna: revisar solda', visibility: 'internal', author: { name: 'Líder Demo' }, createdAt: '2026-12-12T10:00:00.000Z' },
+      ],
+    });
+    renderWithProviders(<ItemDetailPanel projectId={P} itemId={ctItem.id} onClose={() => {}} />);
+    expect(await screen.findByRole('heading', { name: 'Cabine de triagem' })).toBeInTheDocument();
+    expect(screen.queryByText('Nota da equipe')).not.toBeInTheDocument();
+    expect(screen.queryByText(/nota interna/)).not.toBeInTheDocument();
+  });
+
   it('item sem fotos e sem tarefas mostra os estados vazios', async () => {
     setup({ ...itemDetailFixture, tasks: { todo: [], done: [] } });
     const onShowInHologram = vi.fn();
