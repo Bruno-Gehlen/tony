@@ -26,6 +26,23 @@ describe('ZoneGauges', () => {
     expect(screen.getByText('3 itens · em dia')).toBeInTheDocument();
   });
 
+  it('zona com itens sem planejamento mostra "sem planejamento", nunca "em dia"', () => {
+    render(<ZoneGauges zones={[{ ...zone, percent: 40, plannedPercent: null, itemCount: 2 }]} />);
+    expect(screen.getByText('2 itens · sem planejamento')).toBeInTheDocument();
+    expect(screen.queryByText(/em dia/)).toBeNull();
+  });
+
+  it('zona com itens e realizado nulo mostra "sem planejamento"', () => {
+    render(<ZoneGauges zones={[{ ...zone, percent: null, plannedPercent: 50, itemCount: 1 }]} />);
+    expect(screen.getByText('1 item · sem planejamento')).toBeInTheDocument();
+  });
+
+  it('p.p. atrás bate com os percentuais arredondados mostrados (74% contra 79% → 5 p.p.)', () => {
+    render(<ZoneGauges zones={[{ ...zone, percent: 74.4, plannedPercent: 78.6, itemCount: 1 }]} />);
+    expect(screen.getByText('74%')).toBeInTheDocument();
+    expect(screen.getByText('1 item · 5 p.p. atrás')).toBeInTheDocument();
+  });
+
   it('zona sem itens mostra "—" e "0 itens · em dia" sem NaN', () => {
     const { container } = render(
       <ZoneGauges zones={[{ ...zone, percent: null, plannedPercent: null, itemCount: 0 }]} />,

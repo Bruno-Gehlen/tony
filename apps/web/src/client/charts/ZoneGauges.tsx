@@ -8,7 +8,10 @@ const clamp = (n: number) => Math.min(100, Math.max(0, n));
 
 function sub(z: Zone): string {
   const count = `${z.itemCount} ${z.itemCount === 1 ? 'item' : 'itens'}`;
-  const behind = z.percent !== null && z.plannedPercent !== null ? Math.round(z.plannedPercent - z.percent) : 0;
+  if (z.itemCount > 0 && (z.percent === null || z.plannedPercent === null)) return `${count} · sem planejamento`;
+  // Diferença entre os valores já arredondados, para bater com os percentuais que aparecem na tela.
+  const behind =
+    z.percent !== null && z.plannedPercent !== null ? Math.round(z.plannedPercent) - Math.round(z.percent) : 0;
   return behind >= 1 ? `${count} · ${behind} p.p. atrás` : `${count} · em dia`;
 }
 
