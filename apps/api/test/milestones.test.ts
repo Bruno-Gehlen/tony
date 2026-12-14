@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { clientPendings, milestones } from '../src/db/schema.js';
 import type { RealtimeEvent } from '../src/realtime/bus.js';
 import { seedWorld, type World } from './factories.js';
-import { createTestContext, loginAs, type TestContext } from './helpers.js';
+import { createTestContext, loginAs, START_AT, type TestContext } from './helpers.js';
 
 let t: TestContext;
 let w: World;
@@ -135,6 +135,20 @@ describe('pendências do cliente', () => {
     expect(res.json().pending).toMatchObject({ status: 'done', note: 'Resolvido' });
     const o = await overview();
     expect(o.pendings.find((x: { id: string }) => x.id === w.projectA.pendingId).status).toBe('done');
+  });
+
+  it('concluir grava resolved_at e reabrir apaga', async () => {
+    const id = w.projectA.pendingId;
+    const url = `/api/pendings/${id}`;
+    const row = async () => (await t.db.select().from(clientPendings).where(eq(clientPendings.id, id)))[0]!;
+    t.clock.set(START_AT);
+    expect((await req(w.leader, 'PATCH', url, { status: 'done' })).statusCode).toBe(200);
+    expect((await row()).resolvedAt?.toISOString()).toBe(new Date(START_AT).toISOString());
+    t.clock.advance(60 * 60 * 1000);
+    await req(w.leader, 'PATCH', url, { status: 'done' });
+    expect((await row()).resolvedAt?.toISOString()).toBe(new Date(START_AT).toISOString());
+    await req(w.leader, 'PATCH', url, { status: 'open' });
+    expect((await row()).resolvedAt).toBeNull();
   });
 
   it('apaga a pendência e publica pendings; data impossível dá 400', async () => {

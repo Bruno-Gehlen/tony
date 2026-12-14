@@ -32,6 +32,9 @@ const project = {
   contractDelivery: '2027-03-15',
   status: 'assembly' as const,
   showDemoModel: true,
+  signerName: null,
+  signerRole: null,
+  signerRegistry: null,
 };
 const detail: ProjectDetailResponse = { project, zones: [], leaders: [], accessOrgs: [] };
 

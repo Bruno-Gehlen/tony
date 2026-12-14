@@ -61,6 +61,9 @@ const toProjectOut = (p: typeof projects.$inferSelect) => ({
   contractDelivery: p.contractDelivery,
   status: p.status,
   showDemoModel: p.showDemoModel,
+  signerName: p.signerName,
+  signerRole: p.signerRole,
+  signerRegistry: p.signerRegistry,
 });
 
 export async function adminRoutes(app: FastifyInstance): Promise<void> {
@@ -270,7 +273,12 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     { schema: { params: ProjectParams, body: ProjectUpdate, response: { 200: z.object({ project: ProjectOut }) } } },
     async (request) => {
       const project = await loadProject(app, requireUser(request), request.params.projectId, 'admin');
-      const set = { ...request.body };
+      const { signerName, signerRole, signerRegistry, ...rest } = request.body;
+      const set: Partial<typeof projects.$inferInsert> = { ...rest };
+      // '' limpa o campo (grava null)
+      if (signerName !== undefined) set.signerName = signerName || null;
+      if (signerRole !== undefined) set.signerRole = signerRole || null;
+      if (signerRegistry !== undefined) set.signerRegistry = signerRegistry || null;
       if (set.code && set.code !== project.code) {
         const [dup] = await db.select({ id: projects.id }).from(projects).where(eq(projects.code, set.code));
         if (dup) throw httpError(409, 'code_taken', 'Já existe um projeto com este código.');

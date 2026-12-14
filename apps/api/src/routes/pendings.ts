@@ -49,10 +49,18 @@ export async function pendingRoutes(app: FastifyInstance): Promise<void> {
       const projectId = await projectIdOf(db, 'pending', request.params.id);
       if (!projectId) throw notFound();
       await loadProject(app, requireUser(request), projectId, 'write');
-      const set = Object.fromEntries(Object.entries(request.body).filter(([, v]) => v !== undefined));
-      const [row] = Object.keys(set).length
-        ? await db.update(clientPendings).set(set).where(eq(clientPendings.id, request.params.id)).returning()
-        : await db.select().from(clientPendings).where(eq(clientPendings.id, request.params.id));
+      const set: Record<string, unknown> = Object.fromEntries(
+        Object.entries(request.body).filter(([, v]) => v !== undefined),
+      );
+      const row = await db.transaction(async (tx) => {
+        const [current] = await tx.select().from(clientPendings).where(eq(clientPendings.id, request.params.id)).for('update');
+        if (!current) return undefined;
+        if (request.body.status === 'done' && current.status !== 'done') set.resolvedAt = app.deps.clock();
+        if (request.body.status === 'open') set.resolvedAt = null;
+        if (!Object.keys(set).length) return current;
+        const [updated] = await tx.update(clientPendings).set(set).where(eq(clientPendings.id, request.params.id)).returning();
+        return updated;
+      });
       if (!row) throw notFound();
       await notify(projectId);
       return { pending: out(row) };

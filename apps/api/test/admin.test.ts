@@ -126,6 +126,28 @@ describe('cadastros', () => {
     expect(res.json().project).toMatchObject({ name: 'Renomeado', status: 'testing' });
   });
 
+  it('PATCH projeto grava e limpa o responsável técnico', async () => {
+    const url = `/api/projects/${w.projectA.id}`;
+    const res = await req(w.admin, 'PATCH', url, {
+      signerName: 'Ana Souza',
+      signerRole: 'Engenheira responsável',
+      signerRegistry: 'CREA 123456/SP',
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().project).toMatchObject({
+      signerName: 'Ana Souza',
+      signerRole: 'Engenheira responsável',
+      signerRegistry: 'CREA 123456/SP',
+    });
+    const cleared = await req(w.admin, 'PATCH', url, { signerName: '' });
+    expect(cleared.json().project.signerName).toBeNull();
+    expect(cleared.json().project.signerRole).toBe('Engenheira responsável');
+    expect((await req(w.leader, 'PATCH', url, { signerName: 'X' })).statusCode).toBe(403);
+    const long = await req(w.admin, 'PATCH', url, { signerName: 'a'.repeat(121) });
+    expect(long.statusCode).toBe(400);
+    expect(long.json().error.fields).toHaveProperty('signerName');
+  });
+
   it('líderes e acessos validam o papel/tipo e substituem o conjunto', async () => {
     const badLeaders = await req(w.admin, 'PUT', `/api/projects/${w.projectA.id}/leaders`, {
       userIds: [w.clientUserA.id],
