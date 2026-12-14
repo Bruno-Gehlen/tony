@@ -235,13 +235,49 @@ describe('painel: casca, lista e página do projeto', () => {
     renderWithProviders(<App />, { route: '/admin/projetos/proj-0427/itens', user: adminUser });
     await user.click(await screen.findByRole('button', { name: 'Editar dados' }));
     const dialog = await screen.findByRole('dialog', { name: 'Editar dados' });
-    const name = within(dialog).getByLabelText('Nome');
+    const name = within(dialog).getAllByLabelText('Nome')[0]!;
     await user.clear(name);
     await user.type(name, 'Novo nome');
     await user.click(within(dialog).getByLabelText('Mostrar modelo ilustrativo'));
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent).toMatchObject({ name: 'Novo nome', showDemoModel: false });
+  });
+
+  it('editar dados envia o responsável técnico; criar projeto não mostra os campos', async () => {
+    let sent: Record<string, unknown> | undefined;
+    server.use(
+      http.get('/api/projects', () => HttpResponse.json({ projects: [project] })),
+      http.get('/api/projects/proj-0427', () => HttpResponse.json(detail)),
+      http.patch('/api/projects/proj-0427', async ({ request }) => {
+        sent = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ project });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<App />, { route: '/admin/projetos/proj-0427/itens', user: adminUser });
+    await user.click(await screen.findByRole('button', { name: 'Editar dados' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Editar dados' });
+    const group = within(dialog).getByRole('group', { name: 'Responsável técnico (assina o relatório PDF)' });
+    expect(within(group).getByLabelText('Registro profissional')).toHaveAttribute('placeholder', 'CREA 000000/UF');
+    await user.type(within(group).getByLabelText('Nome'), 'Ana Souza');
+    await user.type(within(group).getByLabelText('Cargo'), 'Engenheira responsável');
+    await user.type(within(group).getByLabelText('Registro profissional'), 'CREA 123456/SP');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(sent).toMatchObject({
+      signerName: 'Ana Souza',
+      signerRole: 'Engenheira responsável',
+      signerRegistry: 'CREA 123456/SP',
+    });
+  });
+
+  it('criar projeto não mostra o grupo do responsável técnico', async () => {
+    server.use(http.get('/api/projects', () => HttpResponse.json({ projects: [] })));
+    const user = userEvent.setup();
+    renderWithProviders(<App />, { route: '/admin/projetos', user: adminUser });
+    const dialog = await fillNewProject(user);
+    expect(within(dialog).queryByText(/Responsável técnico/)).not.toBeInTheDocument();
   });
 
   it('no celular a barra lateral vira menu', async () => {
