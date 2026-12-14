@@ -142,6 +142,33 @@ describe('Tabela de itens', () => {
     expect(screen.queryByRole('button', { name: /no holograma/ })).not.toBeInTheDocument();
     expect(within(table()).getAllByRole('columnheader')).toHaveLength(8);
   });
+
+  it('item sem peça no modelo 3D: sem "◈ Ver" e com a nota "sem peça no modelo 3D"', () => {
+    renderTable({ withoutNode: new Set(['TR-01']) });
+    expect(screen.queryByRole('button', { name: 'Ver TR-01 no holograma' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ver CT-01 no holograma' })).toBeInTheDocument();
+    const tr = bodyRows().find((r) => r.getAttribute('data-tag') === 'TR-01')!;
+    expect(tr).toHaveTextContent('sem peça no modelo 3D');
+    const ct = bodyRows().find((r) => r.getAttribute('data-tag') === 'CT-01')!;
+    expect(ct).not.toHaveTextContent('sem peça no modelo 3D');
+  });
+
+  it('no celular, o cartão de item sem peça mostra "sem peça no modelo 3D"', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 760px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    try {
+      renderTable({ withoutNode: new Set(['TR-01']) });
+      const list = screen.getByRole('list', { name: 'Itens da usina' });
+      expect(within(list).getByRole('button', { name: /TR-01/ })).toHaveTextContent('sem peça no modelo 3D');
+      expect(within(list).getByRole('button', { name: /CT-01/ })).not.toHaveTextContent('sem peça no modelo 3D');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
 
 describe('Tabela de itens no Acompanhamento', () => {
@@ -178,6 +205,25 @@ describe('Tabela de itens no Acompanhamento', () => {
     await userEvent.click(within(drawer).getByRole('button', { name: 'Fechar' }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Detalhe do item' })).not.toBeInTheDocument());
     expect(router.state.location.search).not.toContain('item=');
+  });
+
+  it('item sem peça no modelo 3D abre o detalhe numa gaveta, fica no Dados e mostra "Sem peça no modelo 3D"', async () => {
+    const xx = { ...ctItem, id: 'item-xx-99', tag: 'XX-99', name: 'Peça fora do modelo' };
+    server.use(
+      http.get('/api/items/:id', () =>
+        HttpResponse.json({ ...itemDetailFixture, item: { ...itemDetailFixture.item, id: xx.id, tag: xx.tag, name: xx.name } }),
+      ),
+    );
+    const { router } = renderClient('/p/0427?modo=dados', { overview: { ...overviewFixture, items: [ctItem, xx] } });
+    const row = await screen.findByRole('row', { name: /XX-99/ });
+    expect(within(row).queryByRole('button', { name: /no holograma/ })).not.toBeInTheDocument();
+    expect(row).toHaveTextContent('sem peça no modelo 3D');
+    await userEvent.click(within(row).getAllByRole('cell')[1]!);
+    const drawer = await screen.findByRole('dialog', { name: 'Detalhe do item' });
+    expect(await within(drawer).findByText('Sem peça no modelo 3D')).toBeInTheDocument();
+    expect(router.state.location.search).toContain('item=XX-99');
+    expect(router.state.location.search).toContain('modo=dados');
+    expect(screen.getByRole('button', { name: 'Dados' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
 

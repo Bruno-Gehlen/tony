@@ -17,7 +17,11 @@ export interface ItemsTableProps {
   hologramAvailable: boolean;
   /** Clique na linha (ou em "◈ Ver"). */
   onOpen(item: OverviewItem): void;
+  /** Tags de itens sem peça no modelo 3D: sem "◈ Ver", com a nota "sem peça no modelo 3D". */
+  withoutNode?: ReadonlySet<string>;
 }
+
+const NO_TAGS: ReadonlySet<string> = new Set();
 
 type SortKey = 'item' | 'zone' | 'progress' | 'end' | 'situation';
 type SituationFilter = 'all' | Situation;
@@ -44,7 +48,7 @@ function cmpNullable<T extends string | number>(a: T | null, b: T | null, dir: n
 }
 
 /** Tabela de todos os itens (§6.2 item 8): busca, filtros e ordenação; no celular, cartões. */
-export function ItemsTable({ items, zones, highlightTag, hologramAvailable, onOpen }: ItemsTableProps) {
+export function ItemsTable({ items, zones, highlightTag, hologramAvailable, onOpen, withoutNode = NO_TAGS }: ItemsTableProps) {
   const isMobile = useIsMobile();
   const [query, setQuery] = useState('');
   const [zoneId, setZoneId] = useState('');
@@ -139,7 +143,7 @@ export function ItemsTable({ items, zones, highlightTag, hologramAvailable, onOp
       </div>
 
       {isMobile ? (
-        <ItemCards items={rows} zones={zoneById} highlightTag={highlightTag} onOpen={onOpen} />
+        <ItemCards items={rows} zones={zoneById} highlightTag={highlightTag} onOpen={onOpen} withoutNode={withoutNode} />
       ) : (
         <div className={styles.tableScroll}>
           <table className={`${styles.table} ${styles.itemsTable}`} aria-label="Itens da usina">
@@ -197,17 +201,21 @@ export function ItemsTable({ items, zones, highlightTag, hologramAvailable, onOp
                     <td className={`${styles.num} ${styles.mutedCell}`}>{item.updatedAt ? fmtRelative(item.updatedAt, now) : '—'}</td>
                     {hologramAvailable && (
                       <td>
-                        <button
-                          type="button"
-                          className={styles.goButton}
-                          aria-label={`Ver ${item.tag} no holograma`}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onOpen(item);
-                          }}
-                        >
-                          <span aria-hidden="true">◈ Ver</span>
-                        </button>
+                        {withoutNode.has(item.tag) ? (
+                          <span className={styles.noNode}>sem peça no modelo 3D</span>
+                        ) : (
+                          <button
+                            type="button"
+                            className={styles.goButton}
+                            aria-label={`Ver ${item.tag} no holograma`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onOpen(item);
+                            }}
+                          >
+                            <span aria-hidden="true">◈ Ver</span>
+                          </button>
+                        )}
                       </td>
                     )}
                   </tr>

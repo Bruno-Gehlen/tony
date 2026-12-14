@@ -11,10 +11,12 @@ interface Props {
   zones: Map<string, Zone>;
   highlightTag: string | null;
   onOpen(item: OverviewItem): void;
+  /** Tags de itens sem peça no modelo 3D. */
+  withoutNode: ReadonlySet<string>;
 }
 
 /** Celular: a tabela de itens vira cartões, com os mesmos filtros (ficam na `ItemsTable`). */
-export function ItemCards({ items, zones, highlightTag, onOpen }: Props) {
+export function ItemCards({ items, zones, highlightTag, onOpen, withoutNode }: Props) {
   if (items.length === 0) return <p className={styles.empty}>Nenhum item com esses filtros.</p>;
   const now = new Date();
   return (
@@ -44,6 +46,7 @@ export function ItemCards({ items, zones, highlightTag, onOpen }: Props) {
                 término {item.forecastEnd ? formatBR(item.forecastEnd) : '—'} · atualizado{' '}
                 {item.updatedAt ? fmtRelative(item.updatedAt, now) : '—'}
               </span>
+              {withoutNode.has(item.tag) && <span className={styles.noNode}>sem peça no modelo 3D</span>}
             </button>
           </li>
         );

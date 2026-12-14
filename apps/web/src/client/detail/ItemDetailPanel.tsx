@@ -27,6 +27,8 @@ export interface ItemDetailPanelProps {
   onShowInData?(): void;
   /** Fora do holograma, se ele estiver disponível: "◈ Ver no holograma". */
   onShowInHologram?(): void;
+  /** A tag do item não existe no modelo 3D: mostra a nota "Sem peça no modelo 3D". */
+  withoutNode?: boolean;
 }
 
 /** Consultas que trazem URLs assinadas (10 min) ficam no máximo 5 min sem buscar de novo. */
@@ -69,7 +71,14 @@ function updatedText(iso: string | null): string {
  * Detalhe do item (§6.1): usado no HUD do holograma e na gaveta de reserva do modo Dados.
  * Busca o item e as 3 fotos mais recentes; não depende do layout de quem o mostra.
  */
-export function ItemDetailPanel({ projectId, itemId, onClose, onShowInData, onShowInHologram }: ItemDetailPanelProps) {
+export function ItemDetailPanel({
+  projectId,
+  itemId,
+  onClose,
+  onShowInData,
+  onShowInHologram,
+  withoutNode = false,
+}: ItemDetailPanelProps) {
   const detail = useQuery<ItemDetailResponse, ApiError>({
     queryKey: qk.item(projectId, itemId),
     queryFn: () => api<ItemDetailResponse>(`/api/items/${itemId}`),
@@ -139,6 +148,7 @@ export function ItemDetailPanel({ projectId, itemId, onClose, onShowInData, onSh
         </span>
         <SituationBadge situation={item.situation} />
       </div>
+      {withoutNode && <p className={styles.noNode}>Sem peça no modelo 3D</p>}
 
       <div className={styles.bigPct}>
         <span className={styles.bigPctValue}>{fmtPct(item.percent)}</span>

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import { DEMO_PLANT } from '@tony/demo-model';
 import type { CurveResponse, OverviewItem } from '@tony/shared';
 import { api } from '../../lib/api';
 import { qk } from '../../lib/query-keys';
@@ -27,6 +28,10 @@ interface Props {
   tracking: TrackingUrl;
 }
 
+/** Tags que têm peça no modelo 3D de demonstração (só dados, sem Three.js). */
+const DEMO_TAGS: ReadonlySet<string> = new Set(DEMO_PLANT.map((n) => n.tag));
+const NO_TAGS: ReadonlySet<string> = new Set();
+
 /** Página rolável do modo Dados (§6.2). */
 export function DataView({ hologramAvailable, tracking }: Props) {
   const { projectId, overview } = useClientProject();
@@ -34,10 +39,16 @@ export function DataView({ hologramAvailable, tracking }: Props) {
   const [feedOpen, setFeedOpen] = useState(false);
   const { itemTag, selectItem } = tracking;
 
-  // Com holograma, a linha leva até a peça; sem ele, o detalhe abre numa gaveta aqui mesmo (§3).
+  // Itens cuja tag não existe no modelo 3D: no holograma nada seria destacado (só conta com holograma).
+  const withoutNode = useMemo(
+    () => (hologramAvailable ? new Set(data.items.filter((i) => !DEMO_TAGS.has(i.tag)).map((i) => i.tag)) : NO_TAGS),
+    [hologramAvailable, data.items],
+  );
+  // Com holograma, a linha leva até a peça; sem ele (ou sem peça no 3D), o detalhe abre numa gaveta aqui mesmo (§3).
   const openItem = (item: OverviewItem) =>
-    hologramAvailable ? selectItem(item.tag, { mode: 'holo' }) : selectItem(item.tag);
-  const drawerItem = !hologramAvailable && itemTag ? data.items.find((i) => i.tag === itemTag) : undefined;
+    hologramAvailable && !withoutNode.has(item.tag) ? selectItem(item.tag, { mode: 'holo' }) : selectItem(item.tag);
+  const selectedItem = itemTag ? data.items.find((i) => i.tag === itemTag) : undefined;
+  const drawerItem = selectedItem && (!hologramAvailable || withoutNode.has(selectedItem.tag)) ? selectedItem : undefined;
   const curve = useQuery({
     queryKey: qk.curve(projectId),
     queryFn: () => api<CurveResponse>(`/api/projects/${projectId}/curve`),
@@ -92,6 +103,7 @@ export function DataView({ hologramAvailable, tracking }: Props) {
           highlightTag={itemTag}
           hologramAvailable={hologramAvailable}
           onOpen={openItem}
+          withoutNode={withoutNode}
         />
       </section>
       <div className={styles.gridThree}>
@@ -116,7 +128,12 @@ export function DataView({ hologramAvailable, tracking }: Props) {
       {feedOpen && <FeedDialog projectId={projectId} onClose={() => setFeedOpen(false)} />}
       {drawerItem && (
         <Drawer label="Detalhe do item" onClose={() => selectItem(null)}>
-          <ItemDetailPanel projectId={projectId} itemId={drawerItem.id} onClose={() => selectItem(null)} />
+          <ItemDetailPanel
+            projectId={projectId}
+            itemId={drawerItem.id}
+            onClose={() => selectItem(null)}
+            withoutNode={withoutNode.has(drawerItem.tag)}
+          />
         </Drawer>
       )}
     </div>

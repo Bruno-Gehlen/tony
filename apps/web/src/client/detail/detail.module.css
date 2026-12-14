@@ -8,6 +8,7 @@
 .muted { margin: 0; color: var(--muted); font-size: 13px; }
 
 .badges { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.noNode { margin: 8px 0 0; color: var(--muted); font-size: 12.5px; font-style: italic; }
 .visualBadge { --sc: #96a89e; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border: 1px solid var(--sc); border-radius: 5px; font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text); white-space: nowrap; }
 .visualBadge > span:first-child { color: var(--sc); }
 .visualBadge[data-visual='translucent'] { --sc: #5aa8e8; }

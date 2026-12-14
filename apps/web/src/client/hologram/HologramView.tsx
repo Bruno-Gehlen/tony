@@ -111,6 +111,7 @@ export function HologramView({ projectId, overview, active, tracking, onContextL
           itemId={item.id}
           onClose={() => selectItem(null)}
           onShowInData={() => selectItem(item.tag, { mode: 'dados' })}
+          withoutNode={withoutNode.has(item.id)}
         />
       ),
     };
