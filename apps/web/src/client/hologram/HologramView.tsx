@@ -4,6 +4,7 @@ import type { OverviewResponse } from '@tony/shared';
 import { useIsMobile } from '../../lib/use-media';
 import { ItemDetailPanel } from '../detail/ItemDetailPanel';
 import { ZoneDetailPanel } from '../detail/ZoneDetailPanel';
+import { loadChunk } from '../tracking/chunk-error';
 import { HoloErrorBoundary } from '../tracking/HoloErrorBoundary';
 import type { TrackingUrl } from '../tracking/use-tracking-url';
 import type { HoloSelection } from './HoloCanvas';
@@ -15,7 +16,7 @@ import { buildScene } from './scene-model';
 import styles from './hud.module.css';
 
 // O único pedaço com WebGL (Three.js) chega sob demanda.
-const HoloCanvas = lazy(() => import('./HoloCanvas'));
+const HoloCanvas = lazy(loadChunk(() => import('./HoloCanvas')));
 
 export interface HologramViewProps {
   projectId: string;
@@ -26,6 +27,8 @@ export interface HologramViewProps {
   tracking: TrackingUrl;
   /** O contexto WebGL foi perdido: a `TrackingPage` volta para o modo Dados com o aviso. */
   onContextLost(): void;
+  /** O download do canvas 3D falhou (rede): a `TrackingPage` mostra o aviso com "Tentar de novo". */
+  onChunkError(): void;
 }
 
 /** Tecla com o foco num campo de texto pertence ao campo. */
@@ -40,7 +43,7 @@ function isEditable(target: EventTarget | null): boolean {
 }
 
 /** Modo Holograma (§6.1): o canvas por baixo e os painéis do HUD por cima. */
-export function HologramView({ projectId, overview, active, tracking, onContextLost }: HologramViewProps) {
+export function HologramView({ projectId, overview, active, tracking, onContextLost, onChunkError }: HologramViewProps) {
   const { itemTag, zoneCode, paint, selectItem, selectZone, setPaint } = tracking;
   const mobile = useIsMobile();
   const scene = useMemo(() => buildScene(DEMO_PLANT, overview), [overview]);
@@ -135,7 +138,7 @@ export function HologramView({ projectId, overview, active, tracking, onContextL
   return (
     <div className={rootClass}>
       <div className={styles.canvas}>
-        <HoloErrorBoundary onError={onContextLost}>
+        <HoloErrorBoundary onError={(kind) => (kind === 'chunk' ? onChunkError() : onContextLost())}>
           <Suspense fallback={null}>
             <HoloCanvas
               scene={scene}

@@ -1,8 +1,12 @@
 import { Component, type ReactNode } from 'react';
+import { ChunkLoadError } from './chunk-error';
+
+/** `chunk`: o download do pedaço falhou (dá para tentar de novo); `crash`: quebrou ao desenhar. */
+export type HoloFailure = 'chunk' | 'crash';
 
 interface Props {
   /** Chamado uma vez quando o holograma falha: a tela volta para o modo Dados com o aviso. */
-  onError(): void;
+  onError(kind: HoloFailure): void;
   children: ReactNode;
 }
 
@@ -21,8 +25,8 @@ export class HoloErrorBoundary extends Component<Props, State> {
     return { failed: true };
   }
 
-  componentDidCatch() {
-    this.props.onError();
+  componentDidCatch(error: unknown) {
+    this.props.onError(error instanceof ChunkLoadError ? 'chunk' : 'crash');
   }
 
   render() {

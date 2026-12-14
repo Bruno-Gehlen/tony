@@ -6,17 +6,22 @@ import { http, HttpResponse, server } from '../../../test/msw';
 import { projectListItem, renderClient, type ClientProjectListItem } from '../../../test/client';
 import { renderWithProviders } from '../../../test/render';
 import { hasWebGL2 } from '../../lib/webgl';
+import { reloadPage } from '../../lib/reload';
+import { ChunkLoadError } from './chunk-error';
 import { useTrackingUrl } from './use-tracking-url';
 
 vi.mock('../../lib/webgl', () => ({ hasWebGL2: vi.fn(() => true) }));
 
-// Falhas simuladas do holograma: pedaço do HUD ou canvas 3D que lança ao renderizar.
-const crash = vi.hoisted(() => ({ view: false, canvas: false }));
+// Falhas simuladas do holograma: pedaço do HUD ou canvas 3D que lança ao renderizar, ou cujo
+// download falha (o `lazy` relança a rejeição do import ao renderizar).
+const crash = vi.hoisted(() => ({ view: false, canvas: false, chunk: null as 'view' | 'canvas' | null }));
+vi.mock('../../lib/reload', () => ({ reloadPage: vi.fn() }));
 
 // Testes de DOM não carregam Three.js: o canvas é um dublê.
 vi.mock('../hologram/HoloCanvas', () => {
   function HoloCanvasDouble() {
     if (crash.canvas) throw new Error('falha no 3D');
+    if (crash.chunk === 'canvas') throw new ChunkLoadError(new TypeError('Failed to fetch dynamically imported module'));
     return <div data-testid="holo-canvas" />;
   }
   return { default: HoloCanvasDouble, HoloCanvas: HoloCanvasDouble };
@@ -26,6 +31,7 @@ vi.mock('../hologram/HologramView', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../hologram/HologramView')>();
   function HologramViewMaybeCrash(props: Parameters<typeof actual.HologramView>[0]) {
     if (crash.view) throw new Error('falha ao carregar o holograma');
+    if (crash.chunk === 'view') throw new ChunkLoadError(new TypeError('Failed to fetch dynamically imported module'));
     return <actual.HologramView {...props} />;
   }
   return { ...actual, default: HologramViewMaybeCrash };
@@ -237,6 +243,7 @@ describe('Acompanhamento: falha no holograma', () => {
   afterEach(() => {
     crash.view = false;
     crash.canvas = false;
+    crash.chunk = null;
     vi.restoreAllMocks();
   });
 
@@ -253,6 +260,22 @@ describe('Acompanhamento: falha no holograma', () => {
     expect(await holoButton()).toBeDisabled();
     expect(holoRegion()).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: overviewFixture.project.name })).toBeInTheDocument();
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['do HUD do holograma', 'view'],
+    ['do canvas 3D', 'canvas'],
+  ] as const)('download %s falha: aviso próprio com "Tentar de novo", não o de WebGL', async (_, where) => {
+    const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+    crash.chunk = where;
+    renderClient('/p/0427');
+    expect(await screen.findByText('Não foi possível carregar o holograma.')).toBeInTheDocument();
+    expect(screen.queryByText(NO_WEBGL)).not.toBeInTheDocument();
+    expect(await dataButton()).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('heading', { name: overviewFixture.project.name })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+    expect(reloadPage).toHaveBeenCalledTimes(1);
     expect(consoleError).toHaveBeenCalled();
   });
 });

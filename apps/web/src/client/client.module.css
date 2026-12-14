@@ -41,6 +41,7 @@
 .modeSwitch button:disabled { opacity: 0.5; cursor: not-allowed; }
 .tracking { position: relative; }
 .notice { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--line2); border-radius: 8px; background: var(--card); color: var(--text); }
+.noticeRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .holoStage { transition: opacity 300ms ease; }
 .holoLeaving { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
 .dataEnter { animation: dataRise 300ms ease both; }

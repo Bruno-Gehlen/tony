@@ -1,17 +1,21 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { reloadPage } from '../../lib/reload';
 import { hasWebGL2 } from '../../lib/webgl';
+import { Button } from '../../ui/Button';
+import { loadChunk } from './chunk-error';
 import { DataView } from '../data/DataView';
-import { HoloErrorBoundary } from './HoloErrorBoundary';
+import { HoloErrorBoundary, type HoloFailure } from './HoloErrorBoundary';
 import { ModeSwitchSlot } from '../mode-slot';
 import { useClientProject } from '../use-client-project';
 import { useTrackingUrl, type TrackingMode } from './use-tracking-url';
 import styles from '../client.module.css';
 
 // Three.js e o HUD só chegam quando o holograma é mostrado pela primeira vez.
-const HologramView = lazy(() => import('../hologram/HologramView'));
+const HologramView = lazy(loadChunk(() => import('../hologram/HologramView')));
 
 const NO_WEBGL = 'Seu navegador não conseguiu abrir o holograma. Mostrando os dados.';
 const NO_MODEL = 'O modelo 3D desta usina ainda não está disponível.';
+const NO_CHUNK = 'Não foi possível carregar o holograma.';
 /** Duração da transição entre os modos (o CSS usa o mesmo valor). */
 const TRANSITION_MS = 300;
 
@@ -36,12 +40,21 @@ export function TrackingPage() {
   const data = overview.data!;
   const url = useTrackingUrl();
 
-  // Contexto WebGL perdido durante o uso (ou o pedaço do holograma falhou): mesma saída de quando não há WebGL.
-  const [contextLost, setContextLost] = useState(false);
-  const onContextLost = useCallback(() => setContextLost(true), []);
+  // Contexto WebGL perdido durante o uso (ou o holograma quebrou ao desenhar): mesma saída de quando
+  // não há WebGL. Se só o download do pedaço falhou (rede), o aviso é outro e dá para tentar de novo.
+  const [failure, setFailure] = useState<'webgl' | 'chunk' | null>(null);
+  const onContextLost = useCallback(() => setFailure('webgl'), []);
+  const onHoloError = useCallback((kind: HoloFailure) => setFailure(kind === 'chunk' ? 'chunk' : 'webgl'), []);
+  const onChunkError = useCallback(() => setFailure('chunk'), []);
 
   const unavailable =
-    contextLost || !hasWebGL2() ? NO_WEBGL : data.project.showDemoModel === false ? NO_MODEL : null;
+    failure === 'webgl' || !hasWebGL2()
+      ? NO_WEBGL
+      : failure === 'chunk'
+        ? NO_CHUNK
+        : data.project.showDemoModel === false
+          ? NO_MODEL
+          : null;
   const mode: TrackingMode = unavailable ? 'dados' : url.mode;
   const { setMode } = url;
 
@@ -95,15 +108,24 @@ export function TrackingPage() {
           </button>
         </div>
       </ModeSwitchSlot>
-      {unavailable && (
-        <p role="status" className={styles.notice}>
-          {unavailable}
-        </p>
+      {unavailable === NO_CHUNK ? (
+        <div role="status" className={`${styles.notice} ${styles.noticeRow}`}>
+          <span>{NO_CHUNK}</span>
+          <Button variant="ghost" onClick={reloadPage}>
+            Tentar de novo
+          </Button>
+        </div>
+      ) : (
+        unavailable && (
+          <p role="status" className={styles.notice}>
+            {unavailable}
+          </p>
+        )
       )}
       {holoMounted && !unavailable && (
         <div className={holoClass} hidden={mode !== 'holo' && !leaving}>
           <section aria-label="Holograma" data-active={mode === 'holo'}>
-            <HoloErrorBoundary onError={onContextLost}>
+            <HoloErrorBoundary onError={onHoloError}>
               <Suspense fallback={<p role="status">Carregando o holograma…</p>}>
                 <HologramView
                   projectId={projectId}
@@ -111,6 +133,7 @@ export function TrackingPage() {
                   active={mode === 'holo'}
                   tracking={url}
                   onContextLost={onContextLost}
+                  onChunkError={onChunkError}
                 />
               </Suspense>
             </HoloErrorBoundary>
