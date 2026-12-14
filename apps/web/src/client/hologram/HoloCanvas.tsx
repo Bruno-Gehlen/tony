@@ -27,6 +27,8 @@ import type { PaintMode } from '../tracking/use-tracking-url';
 import { createHoloMaterial } from './holo-material';
 import { LIME, ZONE_PALETTE, visualParams, type VisualParams } from './holo-visual';
 import {
+  clickTarget,
+  CONTEXT_HIT,
   declutterLabels,
   frame,
   labelsFor,
@@ -50,7 +52,7 @@ export interface HoloCanvasProps {
   selected: HoloSelection | null;
   hoveredTag: string | null;
   onHover(tag: string | null): void;
-  /** Tag já filtrada por `pickTarget` (peça de contexto → `null`); `null` = clique no vazio. */
+  /** Tag já filtrada por `clickTarget`; `null` = clique no vazio. Clique só em contexto não chama. */
   onPick(tag: string | null): void;
   /** `false` enquanto o modo Dados está na tela: para de renderizar. */
   active: boolean;
@@ -418,15 +420,15 @@ function Picker({ meshes, nodes, hoverEnabled, onHover, onPick }: PickerProps) {
     let raf = 0;
     let lastMove: PointerEvent | null = null;
 
-    const hit = (e: PointerEvent): string | null => {
+    const hitsAt = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
       raycaster.setFromCamera(ndc, latest.current.camera);
-      const hits = raycaster
+      return raycaster
         .intersectObjects([...meshes.values()], false)
         .map((h) => ({ tag: (h.object.userData as { tag: string }).tag, distance: h.distance }));
-      return pickTarget(hits, latest.current.nodes);
     };
+    const hit = (e: PointerEvent): string | null => pickTarget(hitsAt(e), latest.current.nodes);
     const setHover = (tag: string | null) => {
       if (tag === hovered) return;
       hovered = tag;
@@ -442,7 +444,9 @@ function Picker({ meshes, nodes, hoverEnabled, onHover, onPick }: PickerProps) {
       down = null;
       if (!d || d.id !== e.pointerId || e.button !== 0) return;
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= CLICK_SLOP_PX) return;
-      latest.current.onPick(hit(e));
+      // Peça cinza (só contexto) não faz nada: a seleção atual fica.
+      const target = clickTarget(hitsAt(e), latest.current.nodes);
+      if (target !== CONTEXT_HIT) latest.current.onPick(target);
     };
     const onMove = (e: PointerEvent) => {
       if (!latest.current.hoverEnabled || e.pointerType === 'touch') return;

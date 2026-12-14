@@ -2,7 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { DEMO_PLANT } from '@tony/demo-model';
 import { DEMO_PROJECT, type OverviewResponse } from '@tony/shared';
 import { ctItem, overviewFixture } from '../../../test/fixtures';
-import { buildScene, declutterLabels, frame, labelsFor, pickTarget, shouldAutoSpin, type SceneNode } from './scene-model';
+import {
+  buildScene,
+  clickTarget,
+  CONTEXT_HIT,
+  declutterLabels,
+  frame,
+  labelsFor,
+  pickTarget,
+  shouldAutoSpin,
+  type SceneNode,
+} from './scene-model';
 
 function demoOverview(): OverviewResponse {
   const zones = DEMO_PROJECT.zones.map((z) => ({
@@ -65,6 +75,15 @@ describe('pickTarget', () => {
     expect(pickTarget([{ tag: 'CIV-01', distance: 5 }], nodes)).toBe('CIV-01');
     expect(pickTarget([{ tag: 'CTX', distance: 1 }], nodes)).toBeNull();
     expect(pickTarget([], nodes)).toBeNull();
+  });
+});
+
+describe('clickTarget', () => {
+  const nodes = [mk('CIV-01', { lowPick: true }), mk('CT-01'), mk('CTX', { itemId: null, visual: 'context' })];
+  it('peça com item → a tag; nada no raio → null; só contexto → CONTEXT_HIT', () => {
+    expect(clickTarget([{ tag: 'CTX', distance: 1 }, { tag: 'CT-01', distance: 3 }], nodes)).toBe('CT-01');
+    expect(clickTarget([], nodes)).toBeNull();
+    expect(clickTarget([{ tag: 'CTX', distance: 1 }], nodes)).toBe(CONTEXT_HIT);
   });
 });
 

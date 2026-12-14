@@ -12,7 +12,7 @@ vi.mock('../../lib/webgl', () => ({ hasWebGL2: () => true }));
 
 // Dublê do canvas: botões que fazem o que o clique, o hover e a perda de contexto fariam.
 vi.mock('./HoloCanvas', async () => {
-  const { pickTarget } = await vi.importActual<typeof import('./scene-model')>('./scene-model');
+  const { clickTarget, CONTEXT_HIT } = await vi.importActual<typeof import('./scene-model')>('./scene-model');
   function HoloCanvasDouble(p: HoloCanvasProps) {
     return (
       <div
@@ -24,7 +24,15 @@ vi.mock('./HoloCanvas', async () => {
         data-mobile={String(p.mobile)}
       >
         {p.scene.nodes.map((n) => (
-          <button key={n.tag} type="button" onClick={() => p.onPick(pickTarget([{ tag: n.tag, distance: 1 }], p.scene.nodes))}>
+          <button
+            key={n.tag}
+            type="button"
+            onClick={() => {
+              // Como o `Picker`: clique que acerta só contexto não chama `onPick`.
+              const t = clickTarget([{ tag: n.tag, distance: 1 }], p.scene.nodes);
+              if (t !== CONTEXT_HIT && typeof t !== 'symbol') p.onPick(t);
+            }}
+          >
             {`pick:${n.tag}`}
           </button>
         ))}
@@ -184,6 +192,27 @@ describe('HUD do holograma', () => {
     await waitFor(() => expect(search(router)).toBe('?item=CT-01'));
     await userEvent.click(screen.getByRole('button', { name: '⟲ Visão geral' }));
     await waitFor(() => expect(search(router)).toBe(''));
+  });
+
+  it('clicar numa peça cinza (só contexto) mantém a seleção atual', async () => {
+    const { router } = setup('/p/0427?item=CT-01');
+    await hud();
+    expect(await screen.findByRole('heading', { name: 'Cabine de triagem' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'pick:EC-01' }));
+    expect(search(router)).toBe('?item=CT-01');
+    expect(screen.getByRole('region', { name: 'Detalhe do item' })).toBeInTheDocument();
+  });
+
+  it('detalhe de item sem peça no modelo 3D mostra "Sem peça no modelo 3D"; com peça, não', async () => {
+    const { router } = setup('/p/0427?item=XX-99');
+    await hud();
+    const panel = screen.getByRole('region', { name: 'Detalhe do item' });
+    expect(await within(panel).findByText('Sem peça no modelo 3D')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'pick:CT-01' }));
+    await waitFor(() => expect(search(router)).toBe('?item=CT-01'));
+    const ct = screen.getByRole('region', { name: 'Detalhe do item' });
+    expect(await within(ct).findByRole('heading', { name: 'Cabine de triagem' })).toBeInTheDocument();
+    expect(within(ct).queryByText('Sem peça no modelo 3D')).not.toBeInTheDocument();
   });
 
   it('Ver nos dados → muda para ?modo=dados&item=CT-01', async () => {

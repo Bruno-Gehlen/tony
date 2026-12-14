@@ -134,6 +134,22 @@ export function pickTarget(hits: { tag: string; distance: number }[], nodes: Sce
   return (solid ?? valid[0])?.tag ?? null;
 }
 
+/** Clique que acertou só peças de contexto (cinza, sem item): não faz nada. */
+export const CONTEXT_HIT: unique symbol = Symbol('context-hit');
+
+/**
+ * Resultado de um clique: a tag da peça (como `pickTarget`), `null` quando o raio não acertou
+ * nada (clique no vazio limpa a seleção) ou `CONTEXT_HIT` quando acertou só contexto.
+ */
+export function clickTarget(
+  hits: { tag: string; distance: number }[],
+  nodes: SceneNode[],
+): string | null | typeof CONTEXT_HIT {
+  const tag = pickTarget(hits, nodes);
+  if (tag !== null) return tag;
+  return hits.length > 0 ? CONTEXT_HIT : null;
+}
+
 const AZIMUTH = (35 * Math.PI) / 180;
 const ELEVATION = (30 * Math.PI) / 180;
 const MARGIN = 1.15;
