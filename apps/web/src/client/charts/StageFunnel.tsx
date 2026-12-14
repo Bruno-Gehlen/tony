@@ -40,7 +40,10 @@ export function StageFunnel({ stages, items }: { stages: Stage[]; items: Item[] 
                     style={{ width: `${(s.count / max) * 85}%`, background: STAGE_COLORS[Math.min(i, STAGE_COLORS.length - 1)] }}
                   />
                 )}
-                <span className={styles.funnelValue} aria-label={`${s.count} ${s.count === 1 ? 'equipamento' : 'equipamentos'}`}>{s.count}</span>
+                <span className={styles.funnelValue}>
+                  <span aria-hidden="true">{s.count}</span>
+                  <span className={styles.srOnly}>{`, ${s.count} ${s.count === 1 ? 'equipamento' : 'equipamentos'}`}</span>
+                </span>
               </span>
             </button>
             {expanded && (

@@ -77,10 +77,22 @@ describe('StageFunnel', () => {
     const rows = container.querySelectorAll('button');
     const track = rows[0]!.querySelector('span:nth-child(2)')!;
     expect(track.children[0]!.className).toMatch(/funnelBar/);
-    expect(track.children[1]!.textContent).toBe('1');
+    expect(track.children[1]!.querySelector('[aria-hidden="true"]')!.textContent).toBe('1');
     const empty = rows[1]!.querySelector('span:nth-child(2)')!;
     expect(empty.children).toHaveLength(1);
-    expect(empty.textContent).toBe('0');
+    expect(empty.querySelector('[aria-hidden="true"]')!.textContent).toBe('0');
+  });
+
+  it('a contagem tem texto legível por leitor de tela ("1 equipamento"), não aria-label num span', () => {
+    const { container } = render(
+      <StageFunnel
+        stages={[...overviewFixture.stageFunnel, { label: 'Projeto', count: 0, itemIds: [] }]}
+        items={overviewFixture.items}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'Montagem em campo, 1 equipamento' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Projeto, 0 equipamentos' })).toBeInTheDocument();
+    expect(container.querySelector('span[aria-label]')).toBeNull();
   });
 
   it('o title da barra repete a lista e etapas vazias não quebram', () => {
