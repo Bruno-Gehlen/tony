@@ -46,13 +46,16 @@
     linear-gradient(var(--lime), var(--lime)) bottom right / 1.5px 10px no-repeat;
 }
 
-.tl { top: 18px; left: 18px; width: 318px; max-height: calc(100% - 120px); overflow: auto; padding: 16px 16px 10px; }
+/* Sobra de 1 px por arredondamento fazia aparecer barras de rolagem (Linux/Windows): sem rolagem lateral e
+   sem barra visível; em telas baixas o painel ainda rola com a roda do mouse ou o toque. */
+.tl { top: 18px; left: 18px; width: 318px; max-height: calc(100% - 120px); overflow: hidden auto; scrollbar-width: none; padding: 16px 16px 10px; }
+.tl::-webkit-scrollbar { display: none; }
 .tr { top: 18px; right: 18px; width: 300px; padding: 12px 14px; }
 .bl { bottom: 18px; left: 18px; padding: 12px 14px; }
 .bc { bottom: 18px; left: 50%; transform: translateX(-50%); padding: 8px 10px; display: flex; align-items: center; gap: 12px; }
 /* Só no desktop: o painel de detalhe ocupa a direita; no celular ele é uma gaveta embaixo. */
 .hasDetail:not(.mobile) .bc { left: calc(50% - 200px); }
-.detail { top: 18px; right: 18px; bottom: 18px; width: 392px; overflow: auto; }
+.detail { top: 18px; right: 18px; bottom: 18px; width: 392px; overflow: hidden auto; scrollbar-width: thin; scrollbar-color: rgba(var(--holo-rgb), 0.25) transparent; }
 .note { position: absolute; z-index: 1; right: 18px; bottom: 10px; margin: 0; font-size: 11px; color: var(--dim); letter-spacing: 0.06em; pointer-events: none; }
 .hasDetail:not(.mobile) .note { right: 428px; }
 

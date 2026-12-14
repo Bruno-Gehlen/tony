@@ -21,7 +21,7 @@ import {
   type Mesh,
   type PerspectiveCamera,
 } from 'three';
-import { nodeBounds, type DemoNode, type Vec3 } from '@tony/demo-model';
+import { DEMO_SITE, nodeBounds, type DemoNode, type Vec3 } from '@tony/demo-model';
 import { fmtPct } from '../../lib/format';
 import type { PaintMode } from '../tracking/use-tracking-url';
 import { createHoloMaterial } from './holo-material';
@@ -64,8 +64,11 @@ export interface HoloCanvasProps {
 const FOV = 40;
 const DEG = Math.PI / 180;
 /** Centro da usina no chão: grade, anel de projeção e feixe giram em volta dele. */
-const PLANT_FLOOR = { x: 22, z: 10 };
-const RING_RADIUS = 31;
+const PLANT_FLOOR = { x: (DEMO_SITE.x0 + DEMO_SITE.x1) / 2, z: (DEMO_SITE.z0 + DEMO_SITE.z1) / 2 };
+/** O anel envolve o galpão inteiro, com folga. */
+const RING_RADIUS = Math.hypot(DEMO_SITE.x1 - DEMO_SITE.x0, DEMO_SITE.z1 - DEMO_SITE.z0) / 2 + 3;
+/** Grade quadrada de 4 m que cobre o anel. */
+const GRID_SIZE = Math.ceil((RING_RADIUS * 2 + 8) / 8) * 8;
 const GRID_COLOR = '#1d4130';
 /** Clique só conta se o ponteiro andou menos que isto desde o `pointerdown` (arrastar gira). */
 const CLICK_SLOP_PX = 5;
@@ -122,7 +125,7 @@ function buildNodeGeometry(node: DemoNode): NodeGeometry {
   return { fill, lines };
 }
 
-function sphereOfPlant(nodes: SceneNode[]): { center: Vec3; radius: number } {
+function sphereOfPlant(nodes: SceneNode[]): { center: Vec3; radius: number; half?: Vec3 } {
   const min = { x: Infinity, y: Infinity, z: Infinity };
   const max = { x: -Infinity, y: -Infinity, z: -Infinity };
   for (const n of nodes) {
@@ -130,10 +133,11 @@ function sphereOfPlant(nodes: SceneNode[]): { center: Vec3; radius: number } {
     min.x = Math.min(min.x, b.min.x); min.y = Math.min(min.y, b.min.y); min.z = Math.min(min.z, b.min.z);
     max.x = Math.max(max.x, b.max.x); max.y = Math.max(max.y, b.max.y); max.z = Math.max(max.z, b.max.z);
   }
-  if (!Number.isFinite(min.x)) return { center: { x: PLANT_FLOOR.x, y: 4, z: PLANT_FLOOR.z }, radius: 25 };
+  if (!Number.isFinite(min.x)) return { center: { x: PLANT_FLOOR.x, y: 4, z: PLANT_FLOOR.z }, radius: RING_RADIUS };
   return {
     center: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 },
     radius: Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2,
+    half: { x: (max.x - min.x) / 2, y: (max.y - min.y) / 2, z: (max.z - min.z) / 2 },
   };
 }
 
@@ -311,7 +315,7 @@ function Stage({ reduced }: { reduced: boolean }) {
   });
   return (
     <group>
-      <gridHelper args={[64, 16, GRID_COLOR, GRID_COLOR]} position={[PLANT_FLOOR.x, 0, PLANT_FLOOR.z]} />
+      <gridHelper args={[GRID_SIZE, GRID_SIZE / 4, GRID_COLOR, GRID_COLOR]} position={[PLANT_FLOOR.x, 0, PLANT_FLOOR.z]} />
       <lineLoop geometry={res.ring} material={res.ringMat} dispose={null} />
       <lineLoop geometry={res.dashedRing} material={res.dashedMat} dispose={null} />
       <mesh ref={beam} geometry={res.beam} material={res.beamMat} position={[PLANT_FLOOR.x, 0, PLANT_FLOOR.z]} dispose={null} />
@@ -325,7 +329,7 @@ interface CameraRigProps {
   selKey: string;
   /** Qualquer seleção, inclusive de item sem peça no 3D (que não muda `selKey`): sem giro automático. */
   hasSelection: boolean;
-  target: { center: Vec3; radius: number };
+  target: { center: Vec3; radius: number; half?: Vec3 };
   /** Deslocamento da imagem para fugir dos painéis: `x` em px para a direita, `lift` em fração da altura para cima. */
   offset: { x: number; lift: number };
   reduced: boolean;
@@ -389,7 +393,7 @@ function CameraRig({ selKey, hasSelection, target, offset, reduced }: CameraRigP
       minPolarAngle={10 * DEG}
       maxPolarAngle={85 * DEG}
       minDistance={12}
-      maxDistance={120}
+      maxDistance={RING_RADIUS * 5}
       smoothTime={0.25}
     />
   );

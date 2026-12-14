@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_PLANT } from '@tony/demo-model';
+import { CONTEXT_TAG_PREFIX, DEMO_PLANT } from '@tony/demo-model';
 import { DEMO_PROJECT, type OverviewResponse } from '@tony/shared';
 import { ctItem, overviewFixture } from '../../../test/fixtures';
 import {
@@ -38,10 +38,14 @@ function demoOverview(): OverviewResponse {
 }
 
 describe('buildScene', () => {
-  it('liga os 13 nós da demonstração aos 13 itens de demoOverview() pela tag', () => {
+  it('liga os 13 nós da demonstração aos 13 itens de demoOverview() pela tag; a ambientação vira context', () => {
     const scene = buildScene(DEMO_PLANT, demoOverview());
-    expect(scene.nodes).toHaveLength(13);
-    expect(scene.nodes.every((n) => n.itemId !== null && n.visual !== 'context')).toBe(true);
+    const tracked = scene.nodes.filter((n) => !n.tag.startsWith(CONTEXT_TAG_PREFIX));
+    const context = scene.nodes.filter((n) => n.tag.startsWith(CONTEXT_TAG_PREFIX));
+    expect(tracked).toHaveLength(13);
+    expect(tracked.every((n) => n.itemId !== null && n.visual !== 'context')).toBe(true);
+    expect(context.length).toBeGreaterThan(0);
+    expect(context.every((n) => n.itemId === null && n.visual === 'context')).toBe(true);
     expect(scene.itemsWithoutNode).toEqual([]);
     const ct = scene.nodes.find((n) => n.tag === 'CT-01')!;
     expect(ct.itemId).toBe('item-ct-01');
@@ -100,6 +104,43 @@ describe('frame', () => {
     expect(a.position.y).toBeGreaterThan(c.y);
     const narrow = frame({ center: c, radius: 5 }, 45, 0.5);
     expect(dist(narrow)).toBeGreaterThan(dist(a));
+  });
+});
+
+describe('frame com caixa', () => {
+  const c = { x: 38, y: 6, z: 18 };
+  const half = { x: 38, y: 6, z: 18 };
+  const radius = Math.hypot(half.x, half.y, half.z);
+  const dist = (p: { position: { x: number; y: number; z: number } }) =>
+    Math.hypot(p.position.x - c.x, p.position.y - c.y, p.position.z - c.z);
+
+  it('galpão baixo e comprido: chega mais perto que a esfera, sem passar dela', () => {
+    const sphere = frame({ center: c, radius }, 40, 1.6);
+    const boxed = frame({ center: c, radius, half }, 40, 1.6);
+    expect(dist(boxed)).toBeLessThan(dist(sphere));
+    expect(boxed.target).toEqual(c);
+  });
+
+  it('todos os cantos da caixa ficam dentro do campo de visão (largo e estreito)', () => {
+    for (const aspect of [1.6, 0.5]) {
+      const f = frame({ center: c, radius, half }, 40, aspect);
+      const fwd = { x: c.x - f.position.x, y: c.y - f.position.y, z: c.z - f.position.z };
+      const n = Math.hypot(fwd.x, fwd.y, fwd.z);
+      const F = { x: fwd.x / n, y: fwd.y / n, z: fwd.z / n };
+      const rl = Math.hypot(F.x, F.z);
+      const R = { x: -F.z / rl, y: 0, z: F.x / rl };
+      const U = { x: R.y * F.z - R.z * F.y, y: R.z * F.x - R.x * F.z, z: R.x * F.y - R.y * F.x };
+      const vHalf = (40 * Math.PI) / 360;
+      const hHalf = Math.atan(Math.tan(vHalf) * aspect);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+        const p = { x: c.x + sx * half.x - f.position.x, y: c.y + sy * half.y - f.position.y, z: c.z + sz * half.z - f.position.z };
+        const depth = p.x * F.x + p.y * F.y + p.z * F.z;
+        const r = p.x * R.x + p.y * R.y + p.z * R.z;
+        const u = p.x * U.x + p.y * U.y + p.z * U.z;
+        expect(Math.abs(r) / depth).toBeLessThanOrEqual(Math.tan(hHalf) + 1e-9);
+        expect(Math.abs(u) / depth).toBeLessThanOrEqual(Math.tan(vHalf) + 1e-9);
+      }
+    }
   });
 });
 

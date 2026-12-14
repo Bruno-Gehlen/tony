@@ -45,7 +45,8 @@ export function frustum(
   ]);
 }
 
-export function conveyor(A: Vec3, B: Vec3, w: number, t: number): Geo {
+/** Esteira de A a B (topo da lona), largura `w`, espessura `t`; pernas descem até `floor` (piso ou plataforma). */
+export function conveyor(A: Vec3, B: Vec3, w: number, t: number, floor = 0): Geo {
   const d = sub(B, A);
   const dir = norm(d);
   const side = norm(cross(dir, v(0, 1, 0)));
@@ -59,10 +60,10 @@ export function conveyor(A: Vec3, B: Vec3, w: number, t: number): Geo {
   for (let i = 0; i <= n; i++) {
     const p = add(A, mul(d, i / n));
     const h = p.y - t;
-    if (h < 0.25) continue;
+    if (h - floor < 0.25) continue;
     const l = add(p, mul(side, -(w / 2 - 0.12)));
     const r = add(p, mul(side, w / 2 - 0.12));
-    lines.push([v(l.x, 0, l.z), v(l.x, h, l.z)], [v(r.x, 0, r.z), v(r.x, h, r.z)]);
+    lines.push([v(l.x, floor, l.z), v(l.x, h, l.z)], [v(r.x, floor, r.z), v(r.x, h, r.z)]);
   }
   const m = Math.max(3, Math.round(Math.hypot(d.x, d.y, d.z) / 1.3));
   for (let i = 1; i < m; i++) {

@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { DEMO_PROJECT } from '@tony/shared';
-import { DEMO_PLANT, box, nodeBounds } from '../src/index.js';
+import { CONTEXT_TAG_PREFIX, DEMO_PLANT, DEMO_SITE, box, nodeBounds } from '../src/index.js';
+
+const tracked = DEMO_PLANT.filter((n) => !n.tag.startsWith(CONTEXT_TAG_PREFIX));
+const context = DEMO_PLANT.filter((n) => n.tag.startsWith(CONTEXT_TAG_PREFIX));
 
 describe('DEMO_PLANT', () => {
   it('tem exatamente um nó por item da demonstração, com a mesma tag e zona', () => {
-    expect(DEMO_PLANT.map((n) => n.tag)).toEqual(DEMO_PROJECT.items.map((i) => i.tag));
-    expect(DEMO_PLANT.map((n) => n.zoneCode)).toEqual(DEMO_PROJECT.items.map((i) => i.zone));
-    expect(DEMO_PLANT.map((n) => n.name)).toEqual(DEMO_PROJECT.items.map((i) => i.name));
+    expect(tracked.map((n) => n.tag)).toEqual(DEMO_PROJECT.items.map((i) => i.tag));
+    expect(tracked.map((n) => n.zoneCode)).toEqual(DEMO_PROJECT.items.map((i) => i.zone));
+    expect(tracked.map((n) => n.name)).toEqual(DEMO_PROJECT.items.map((i) => i.name));
+  });
+
+  it('as peças de ambientação vêm depois dos itens e nenhuma tem tag de item', () => {
+    expect(context.length).toBeGreaterThan(0);
+    expect(DEMO_PLANT.slice(tracked.length)).toEqual(context);
+    const itemTags = new Set(DEMO_PROJECT.items.map((i) => i.tag));
+    for (const n of context) expect(itemTags.has(n.tag), n.tag).toBe(false);
+    expect(new Set(DEMO_PLANT.map((n) => n.tag)).size).toBe(DEMO_PLANT.length);
   });
 
   it('só o galpão tem prioridade baixa de clique', () => {
@@ -16,12 +27,12 @@ describe('DEMO_PLANT', () => {
   it('toda peça fica dentro do galpão e acima do chão', () => {
     for (const n of DEMO_PLANT) {
       const { min, max } = nodeBounds(n);
-      expect(min.x, n.tag).toBeGreaterThanOrEqual(0);
-      expect(max.x, n.tag).toBeLessThanOrEqual(44);
-      expect(min.z, n.tag).toBeGreaterThanOrEqual(0);
-      expect(max.z, n.tag).toBeLessThanOrEqual(20);
+      expect(min.x, n.tag).toBeGreaterThanOrEqual(DEMO_SITE.x0);
+      expect(max.x, n.tag).toBeLessThanOrEqual(DEMO_SITE.x1);
+      expect(min.z, n.tag).toBeGreaterThanOrEqual(DEMO_SITE.z0);
+      expect(max.z, n.tag).toBeLessThanOrEqual(DEMO_SITE.z1);
       expect(min.y, n.tag).toBeGreaterThanOrEqual(0);
-      expect(max.y, n.tag).toBeLessThanOrEqual(11.5);
+      expect(max.y, n.tag).toBeLessThanOrEqual(DEMO_SITE.ridge);
     }
   });
 
