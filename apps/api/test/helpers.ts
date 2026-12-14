@@ -11,7 +11,7 @@ import type { Storage } from '../src/storage/storage.js';
 import { createPgBus } from '../src/realtime/pg-bus.js';
 
 const TEST_DATABASE_URL =
-  process.env.TEST_DATABASE_URL ?? 'postgres://tony:tony@localhost:5432/tony_test';
+  process.env.TEST_DATABASE_URL ?? 'postgres://tony:tony@localhost:5439/tony_test';
 
 export const START_AT = '2026-12-13T15:00:00Z';
 

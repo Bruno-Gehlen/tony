@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const E2E_DB = process.env.E2E_DATABASE_URL ?? 'postgres://tony:tony@localhost:5432/tony_e2e';
+const E2E_DB = process.env.E2E_DATABASE_URL ?? 'postgres://tony:tony@localhost:5439/tony_e2e';
 const chromiumPath = process.env.PW_CHROMIUM_PATH;
 
 export default defineConfig({
