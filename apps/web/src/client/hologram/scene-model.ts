@@ -154,21 +154,53 @@ const AZIMUTH = (35 * Math.PI) / 180;
 const ELEVATION = (30 * Math.PI) / 180;
 const MARGIN = 1.15;
 
-/** Câmera que enquadra a esfera com folga, de cima e de lado. */
+/** Direção (unitária) do centro para a câmera: de cima e de lado. */
+const VIEW_DIR: Vec3 = {
+  x: Math.cos(ELEVATION) * Math.sin(AZIMUTH),
+  y: Math.sin(ELEVATION),
+  z: Math.cos(ELEVATION) * Math.cos(AZIMUTH),
+};
+
+/**
+ * Câmera que enquadra o alvo com folga, de cima e de lado. Com `half` (meias-medidas da caixa), o
+ * enquadramento segue a caixa: um galpão baixo e comprido ocupa a tela, em vez da esfera que o envolve.
+ */
 export function frame(
-  target: { center: Vec3; radius: number },
+  target: { center: Vec3; radius: number; half?: Vec3 },
   fovDeg: number,
   aspect: number,
 ): { position: Vec3; target: Vec3 } {
   const vHalf = (fovDeg * Math.PI) / 360;
   const hHalf = Math.atan(Math.tan(vHalf) * aspect);
-  const dist = (target.radius * MARGIN) / Math.sin(Math.min(vHalf, hHalf));
+  let dist = (target.radius * MARGIN) / Math.sin(Math.min(vHalf, hHalf));
+  if (target.half) {
+    const fwd = { x: -VIEW_DIR.x, y: -VIEW_DIR.y, z: -VIEW_DIR.z };
+    const rl = Math.hypot(fwd.z, fwd.x);
+    const right = { x: -fwd.z / rl, y: 0, z: fwd.x / rl };
+    const up = {
+      x: right.y * fwd.z - right.z * fwd.y,
+      y: right.z * fwd.x - right.x * fwd.z,
+      z: right.x * fwd.y - right.y * fwd.x,
+    };
+    const dot = (a: Vec3, b: Vec3) => a.x * b.x + a.y * b.y + a.z * b.z;
+    let need = 0;
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) {
+      const c = { x: sx * target.half.x, y: sy * target.half.y, z: sz * target.half.z };
+      const depth = dot(c, fwd);
+      need = Math.max(
+        need,
+        (Math.abs(dot(c, right)) * MARGIN) / Math.tan(hHalf) - depth,
+        (Math.abs(dot(c, up)) * MARGIN) / Math.tan(vHalf) - depth,
+      );
+    }
+    dist = Math.min(dist, need);
+  }
   const { center } = target;
   return {
     position: {
-      x: center.x + dist * Math.cos(ELEVATION) * Math.sin(AZIMUTH),
-      y: center.y + dist * Math.sin(ELEVATION),
-      z: center.z + dist * Math.cos(ELEVATION) * Math.cos(AZIMUTH),
+      x: center.x + dist * VIEW_DIR.x,
+      y: center.y + dist * VIEW_DIR.y,
+      z: center.z + dist * VIEW_DIR.z,
     },
     target: { ...center },
   };

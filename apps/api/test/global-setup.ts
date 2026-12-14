@@ -2,7 +2,7 @@ import pg from 'pg';
 import { createDb } from '../src/db/client.js';
 import { runMigrations } from '../src/db/migrate.js';
 
-export const DEFAULT_TEST_DATABASE_URL = 'postgres://tony:tony@localhost:5432/tony_test';
+export const DEFAULT_TEST_DATABASE_URL = 'postgres://tony:tony@localhost:5439/tony_test';
 
 export default async function setup(): Promise<void> {
   const url = new URL(process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_DATABASE_URL);
