@@ -38,6 +38,7 @@ export const testConfig: Config = {
   cookieSecure: false,
   s3: {
     endpoint: 'http://localhost:9000',
+    publicEndpoint: 'http://localhost:9000',
     region: 'us-east-1',
     bucket: 'tony-test',
     accessKey: 'tony',

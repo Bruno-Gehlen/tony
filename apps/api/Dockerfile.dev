@@ -1,0 +1,16 @@
+# Imagem de desenvolvimento da API (tsx watch). O código de apps/api/src, apps/api/drizzle e
+# packages/shared/src entra por volume (infra/docker-compose.yml): editar no seu PC recarrega a API.
+# Build a partir da raiz do repositório: docker build -f apps/api/Dockerfile.dev .
+FROM node:22-slim
+RUN corepack enable
+WORKDIR /repo
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/package.json
+COPY apps/api/package.json apps/api/package.json
+RUN pnpm --filter @tony/api... install --frozen-lockfile
+COPY packages/shared packages/shared
+COPY apps/api apps/api
+WORKDIR /repo/apps/api
+EXPOSE 3000
+# Migra, cria a usina de demonstração se ainda não existir e sobe a API recarregando a cada mudança.
+CMD ["sh", "-c", "pnpm seed && pnpm dev"]
