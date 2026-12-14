@@ -5,7 +5,10 @@ export function hasWebGL2(): boolean {
   if (cached !== null) return cached;
   try {
     const canvas = document.createElement('canvas');
-    cached = canvas.getContext('webgl2') !== null;
+    const gl = canvas.getContext('webgl2');
+    cached = gl !== null;
+    // O navegador limita os contextos WebGL abertos: o de teste é liberado logo.
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
   } catch {
     cached = false;
   }
