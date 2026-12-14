@@ -10,10 +10,10 @@ const P = 'p1';
 
 describe('invalidationFor', () => {
   const cases: [string, string | undefined, readonly (readonly unknown[])[]][] = [
-    ['item', 'i1', [qk.overview(P), qk.item(P, 'i1'), qk.history(P, 'i1')]],
-    ['feed', undefined, [qk.overview(P)]],
-    ['milestones', undefined, [qk.overview(P)]],
-    ['pendings', undefined, [qk.overview(P)]],
+    ['item', 'i1', [qk.overview(P), qk.item(P, 'i1'), qk.history(P, 'i1'), qk.curve(P), qk.feed(P)]],
+    ['feed', undefined, [qk.overview(P), qk.feed(P)]],
+    ['milestones', undefined, [qk.overview(P), qk.curve(P)]],
+    ['pendings', undefined, [qk.overview(P), qk.curve(P)]],
     ['photos', 'i1', [qk.overview(P), qk.photos(P), qk.item(P, 'i1')]],
     ['photos', undefined, [qk.overview(P), qk.photos(P)]],
     ['documents', undefined, [qk.documents(P)]],
@@ -24,8 +24,13 @@ describe('invalidationFor', () => {
   it.each(cases)('mapeia %s (%s)', (type, itemId, expected) => {
     expect(invalidationFor(P, { type, itemId })).toEqual(expected);
   });
-  it('item sem itemId invalida só o overview', () => {
-    expect(invalidationFor(P, { type: 'item' })).toEqual([qk.overview(P)]);
+  it('item sem itemId invalida overview, curva e feed', () => {
+    expect(invalidationFor(P, { type: 'item' })).toEqual([qk.overview(P), qk.curve(P), qk.feed(P)]);
+  });
+  it('qk.photoList fica sob o prefixo de qk.photos (o tempo real pega)', () => {
+    const key = qk.photoList(P, { itemId: 'i1' });
+    expect(key).toEqual(['project', P, 'photos', 'list', { itemId: 'i1' }]);
+    expect(key.slice(0, qk.photos(P).length)).toEqual(qk.photos(P));
   });
 });
 
@@ -49,10 +54,10 @@ describe('useProjectStream', () => {
     expect(FakeEventSource.last.url).toBe(`/api/projects/${P}/stream`);
   });
 
-  it('change de item invalida overview, item e history daquele item', () => {
+  it('change de item invalida overview, item, history daquele item, curva e feed', () => {
     const { calls } = setup();
     act(() => FakeEventSource.last.emit('change', { type: 'item', itemId: 'i1' }));
-    expect(calls).toEqual([qk.overview(P), qk.item(P, 'i1'), qk.history(P, 'i1')]);
+    expect(calls).toEqual([qk.overview(P), qk.item(P, 'i1'), qk.history(P, 'i1'), qk.curve(P), qk.feed(P)]);
   });
 
   it('reconexão (segundo ready) invalida tudo do projeto; o primeiro ready não', () => {

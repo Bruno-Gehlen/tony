@@ -1,0 +1,38 @@
+/* Canvas do holograma (Tarefa 9): rótulos flutuantes e a película de vinheta e varredura. */
+.root { position: absolute; inset: 0; }
+.root canvas { display: block; cursor: grab; touch-action: none; }
+.root canvas:active { cursor: grabbing; }
+
+/* Linhas de varredura e vinheta por cima do 3D, por baixo dos painéis do HUD. */
+.film {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, rgba(196, 236, 84, 0.03) 0 1px, transparent 1px 3px),
+    radial-gradient(ellipse at 55% 55%, transparent 45%, rgba(4, 14, 9, 0.7) 100%);
+}
+
+.labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+
+.label {
+  --c: var(--lime);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+  border-radius: 4px;
+  background: rgba(9, 27, 18, 0.66);
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font-mono);
+  line-height: 1.3;
+}
+.label span { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(230, 238, 232, 0.92); }
+.label b { font-size: 12px; font-weight: 700; color: var(--c); }
+.label[data-tone='selected'] { border-color: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 35%, transparent); }
+.label[data-tone='hover'] span { text-transform: none; letter-spacing: 0.02em; }
+/* Visão geral: rótulos de zona empilhados sem sobreposição (`--dy` vem do HoloCanvas a cada quadro). */
+.label[data-tone='zone'] { transform: translateY(var(--dy, 0px)); }

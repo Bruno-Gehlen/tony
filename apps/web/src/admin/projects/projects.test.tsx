@@ -104,7 +104,7 @@ describe('painel: casca, lista e página do projeto', () => {
       'Modelos de projeto',
     ]);
     expect(screen.getByRole('heading', { name: /UTM · UTM Cliente Exemplo · Projeto 0427/ })).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: /Ver como o cliente/ });
+    const link = screen.getByRole('link', { name: /Ver tela do cliente/ });
     expect(link).toHaveAttribute('href', '/p/0427');
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));

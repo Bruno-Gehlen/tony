@@ -1,0 +1,725 @@
+import { memo, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { CameraControls, Html, type CameraControlsImpl } from '@react-three/drei';
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  EdgesGeometry,
+  Float32BufferAttribute,
+  LineBasicMaterial,
+  LineDashedMaterial,
+  LineLoop,
+  LineSegments,
+  MathUtils,
+  MeshBasicMaterial,
+  Vector3,
+  Raycaster,
+  Vector2,
+  type Mesh,
+  type PerspectiveCamera,
+} from 'three';
+import { nodeBounds, type DemoNode, type Vec3 } from '@tony/demo-model';
+import { fmtPct } from '../../lib/format';
+import type { PaintMode } from '../tracking/use-tracking-url';
+import { createHoloMaterial } from './holo-material';
+import { LIME, ZONE_PALETTE, visualParams, type VisualParams } from './holo-visual';
+import {
+  clickTarget,
+  CONTEXT_HIT,
+  declutterLabels,
+  frame,
+  labelsFor,
+  pickTarget,
+  shouldAutoSpin,
+  type LabelBox,
+  type Scene,
+  type SceneNode,
+} from './scene-model';
+import styles from './holo-canvas.module.css';
+
+/** O que está selecionado: item pela `tag`, zona pelo `code`. */
+export interface HoloSelection {
+  kind: 'item' | 'zone';
+  key: string;
+}
+
+export interface HoloCanvasProps {
+  scene: Scene;
+  paint: PaintMode;
+  selected: HoloSelection | null;
+  hoveredTag: string | null;
+  onHover(tag: string | null): void;
+  /** Tag já filtrada por `clickTarget`; `null` = clique no vazio. Clique só em contexto não chama. */
+  onPick(tag: string | null): void;
+  /** `false` enquanto o modo Dados está na tela: para de renderizar. */
+  active: boolean;
+  mobile: boolean;
+  /** O navegador perdeu o contexto WebGL: a tela volta para o modo Dados. */
+  onContextLost(): void;
+}
+
+const FOV = 40;
+const DEG = Math.PI / 180;
+/** Centro da usina no chão: grade, anel de projeção e feixe giram em volta dele. */
+const PLANT_FLOOR = { x: 22, z: 10 };
+const RING_RADIUS = 31;
+const GRID_COLOR = '#1d4130';
+/** Clique só conta se o ponteiro andou menos que isto desde o `pointerdown` (arrastar gira). */
+const CLICK_SLOP_PX = 5;
+const SPIN_DEG_PER_S = 3;
+const BEAM_TURN_S = 8;
+/** Materialização: cada nó leva 300 ms, com início escalonado, terminando em ~1,5 s. */
+const INTRO_NODE_S = 0.3;
+const INTRO_TOTAL_S = 1.5;
+/** Largura dos painéis do HUD no desktop (hud.module.css): o 3D se centraliza no espaço livre. */
+const HUD_LEFT_PX = 336;
+const HUD_DETAIL_PX = 410;
+/** Celular com seleção: a gaveta cobre até 70% da altura; a peça sobe para a parte livre. */
+const SHEET_LIFT = 0.3;
+/** Galpão (peça de fundo, `lowPick`): o piso inteiro preenchido apagaria a usina (esboço 02: 0,22). */
+const BACKDROP_FILL_SCALE = 0.22;
+
+function reducedMotion(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// ---------------------------------------------------------------- geometria
+
+interface NodeGeometry {
+  fill: BufferGeometry;
+  lines: BufferGeometry;
+}
+
+/** Faces convexas → triângulos em leque; linhas = `lines` do nó + arestas das faces (limiar 20°). */
+function buildNodeGeometry(node: DemoNode): NodeGeometry {
+  const tri: number[] = [];
+  const push = (p: Vec3) => tri.push(p.x, p.y, p.z);
+  for (const face of node.faces) {
+    for (let i = 1; i < face.length - 1; i++) {
+      push(face[0]!);
+      push(face[i]!);
+      push(face[i + 1]!);
+    }
+  }
+  const fill = new BufferGeometry();
+  fill.setAttribute('position', new Float32BufferAttribute(tri, 3));
+  fill.computeVertexNormals();
+
+  const seg: number[] = [];
+  for (const [a, b] of node.lines) seg.push(a.x, a.y, a.z, b.x, b.y, b.z);
+  if (tri.length > 0) {
+    const edges = new EdgesGeometry(fill, 20);
+    seg.push(...(edges.getAttribute('position') as BufferAttribute).array);
+    edges.dispose();
+  }
+  const lines = new BufferGeometry();
+  lines.setAttribute('position', new Float32BufferAttribute(seg, 3));
+  // `lineDistance` para o tracejado de "não fabricado".
+  new LineSegments(lines).computeLineDistances();
+  return { fill, lines };
+}
+
+function sphereOfPlant(nodes: SceneNode[]): { center: Vec3; radius: number } {
+  const min = { x: Infinity, y: Infinity, z: Infinity };
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (const n of nodes) {
+    const b = nodeBounds(n.node);
+    min.x = Math.min(min.x, b.min.x); min.y = Math.min(min.y, b.min.y); min.z = Math.min(min.z, b.min.z);
+    max.x = Math.max(max.x, b.max.x); max.y = Math.max(max.y, b.max.y); max.z = Math.max(max.z, b.max.z);
+  }
+  if (!Number.isFinite(min.x)) return { center: { x: PLANT_FLOOR.x, y: 4, z: PLANT_FLOOR.z }, radius: 25 };
+  return {
+    center: { x: (min.x + max.x) / 2, y: (min.y + max.y) / 2, z: (min.z + max.z) / 2 },
+    radius: Math.hypot(max.x - min.x, max.y - min.y, max.z - min.z) / 2,
+  };
+}
+
+// ---------------------------------------------------------------- nós
+
+/** Hora (relógio do r3f) do primeiro quadro: a materialização conta a partir dela. */
+interface Clock {
+  t0: number | null;
+  reduced: boolean;
+}
+
+interface HoloNodeProps {
+  sn: SceneNode;
+  params: VisualParams;
+  index: number;
+  count: number;
+  clock: Clock;
+  register(tag: string, mesh: Mesh | null): void;
+}
+
+const HoloNode = memo(function HoloNode({ sn, params, index, count, clock, register }: HoloNodeProps) {
+  const { node, tag } = sn;
+  const geo = useMemo(() => buildNodeGeometry(node), [node]);
+  const mats = useMemo(
+    () => ({
+      fill: createHoloMaterial(false),
+      shell: createHoloMaterial(true),
+      line: new LineBasicMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }),
+      dashed: new LineDashedMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+        dashSize: 0.4,
+        gapSize: 0.25,
+      }),
+    }),
+    [],
+  );
+  useEffect(
+    () => () => {
+      geo.fill.dispose();
+      geo.lines.dispose();
+      for (const m of Object.values(mats)) m.dispose();
+    },
+    [geo, mats],
+  );
+
+  const paramsRef = useRef(params);
+  paramsRef.current = params;
+  const color = useMemo(() => new Color(), []);
+  const center = useMemo(() => {
+    const b = nodeBounds(node);
+    return { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2, z: (b.min.z + b.max.z) / 2 };
+  }, [node]);
+
+  const start = count > 1 ? (index * (INTRO_TOTAL_S - INTRO_NODE_S)) / (count - 1) : 0;
+
+  useFrame(({ clock: c }) => {
+    const t = c.elapsedTime;
+    if (clock.t0 === null) clock.t0 = t;
+    const intro = clock.reduced ? 1 : MathUtils.clamp((t - clock.t0 - start) / INTRO_NODE_S, 0, 1);
+    const p = paramsRef.current;
+    color.set(p.color);
+    const pulse = p.pulse ? 0.8 + 0.2 * Math.sin(t * 2 * Math.PI * 1.2) : 1;
+
+    const f = mats.fill.uniforms;
+    f.uColor.value.copy(color);
+    f.uFill.value = p.fill * intro;
+    f.uPulse.value = p.pulse ? 1 : 0;
+    f.uTime.value = t;
+
+    const s = mats.shell.uniforms;
+    s.uColor.value.copy(color);
+    s.uFill.value = p.fill * 0.35 * intro;
+    s.uTime.value = t;
+
+    for (const m of [mats.line, mats.dashed]) {
+      m.color.copy(color);
+      m.opacity = p.edge * intro * pulse;
+    }
+  });
+
+  const k = 1.03;
+  return (
+    <group>
+      <mesh
+        ref={(m) => {
+          register(tag, m);
+          return () => register(tag, null);
+        }}
+        geometry={geo.fill}
+        material={mats.fill}
+        userData={{ tag }}
+        dispose={null}
+      />
+      {params.glow && (
+        <mesh
+          geometry={geo.fill}
+          material={mats.shell}
+          scale={k}
+          position={[center.x * (1 - k), center.y * (1 - k), center.z * (1 - k)]}
+          dispose={null}
+        />
+      )}
+      <lineSegments geometry={geo.lines} material={params.dashed ? mats.dashed : mats.line} dispose={null} />
+    </group>
+  );
+});
+
+// ---------------------------------------------------------------- cena de fundo
+
+function circle(radius: number, segments = 128): BufferGeometry {
+  const pts: number[] = [];
+  for (let i = 0; i < segments; i++) {
+    const a = (i / segments) * Math.PI * 2;
+    pts.push(PLANT_FLOOR.x + Math.cos(a) * radius, 0.02, PLANT_FLOOR.z + Math.sin(a) * radius);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pts, 3));
+  return g;
+}
+
+/** Rastro do feixe: um setor fino do anel que esmaece para trás. */
+function beamGeometry(): BufferGeometry {
+  const N = 14;
+  const STEP = 0.035;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const lime = new Color(LIME);
+  const at = (a: number, r: number) => [Math.cos(a) * r, 0.03, Math.sin(a) * r];
+  for (let i = 0; i < N; i++) {
+    const a0 = -i * STEP;
+    const a1 = -(i + 1) * STEP;
+    const fade0 = 0.8 * (1 - i / N);
+    const fade1 = 0.8 * (1 - (i + 1) / N);
+    const quad = [
+      [at(a0, RING_RADIUS - 0.2), fade0], [at(a0, RING_RADIUS + 0.2), fade0], [at(a1, RING_RADIUS + 0.2), fade1],
+      [at(a0, RING_RADIUS - 0.2), fade0], [at(a1, RING_RADIUS + 0.2), fade1], [at(a1, RING_RADIUS - 0.2), fade1],
+    ] as const;
+    for (const [p, fade] of quad) {
+      pos.push(...p);
+      col.push(lime.r * fade, lime.g * fade, lime.b * fade);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new Float32BufferAttribute(col, 3));
+  return g;
+}
+
+function Stage({ reduced }: { reduced: boolean }) {
+  const res = useMemo(() => {
+    const dashedRing = circle(RING_RADIUS - 1.5);
+    new LineLoop(dashedRing).computeLineDistances();
+    return {
+      ring: circle(RING_RADIUS),
+      dashedRing,
+      beam: beamGeometry(),
+      ringMat: new LineBasicMaterial({ color: LIME, transparent: true, opacity: 0.32, blending: AdditiveBlending, depthWrite: false }),
+      dashedMat: new LineDashedMaterial({
+        color: LIME, transparent: true, opacity: 0.14, dashSize: 0.3, gapSize: 0.9, blending: AdditiveBlending, depthWrite: false,
+      }),
+      beamMat: new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }),
+    };
+  }, []);
+  useEffect(
+    () => () => {
+      for (const r of Object.values(res)) r.dispose();
+    },
+    [res],
+  );
+  const beam = useRef<Mesh>(null);
+  useFrame(({ clock }) => {
+    if (beam.current && !reduced) beam.current.rotation.y = -(clock.elapsedTime / BEAM_TURN_S) * Math.PI * 2;
+  });
+  return (
+    <group>
+      <gridHelper args={[64, 16, GRID_COLOR, GRID_COLOR]} position={[PLANT_FLOOR.x, 0, PLANT_FLOOR.z]} />
+      <lineLoop geometry={res.ring} material={res.ringMat} dispose={null} />
+      <lineLoop geometry={res.dashedRing} material={res.dashedMat} dispose={null} />
+      <mesh ref={beam} geometry={res.beam} material={res.beamMat} position={[PLANT_FLOOR.x, 0, PLANT_FLOOR.z]} dispose={null} />
+    </group>
+  );
+}
+
+// ---------------------------------------------------------------- câmera
+
+interface CameraRigProps {
+  selKey: string;
+  /** Qualquer seleção, inclusive de item sem peça no 3D (que não muda `selKey`): sem giro automático. */
+  hasSelection: boolean;
+  target: { center: Vec3; radius: number };
+  /** Deslocamento da imagem para fugir dos painéis: `x` em px para a direita, `lift` em fração da altura para cima. */
+  offset: { x: number; lift: number };
+  reduced: boolean;
+}
+
+function CameraRig({ selKey, hasSelection, target, offset, reduced }: CameraRigProps) {
+  const ref = useRef<CameraControlsImpl>(null);
+  const camera = useThree((s) => s.camera) as PerspectiveCamera;
+  const size = useThree((s) => s.size);
+  const lastInteraction = useRef(performance.now());
+  const first = useRef(true);
+  const targetRef = useRef(target);
+  targetRef.current = target;
+
+  // Centraliza o 3D no espaço livre entre os painéis do HUD (desktop) ou acima da gaveta (celular).
+  useEffect(() => {
+    const y = Math.round(size.height * offset.lift);
+    if (offset.x === 0 && y === 0) camera.clearViewOffset();
+    else camera.setViewOffset(size.width, size.height, -offset.x, y, size.width, size.height);
+    camera.updateProjectionMatrix();
+  }, [camera, size.width, size.height, offset.x, offset.lift]);
+
+  // Voo só quando a seleção muda: atualizações em tempo real não mexem na câmera.
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const t = targetRef.current;
+    const { position: p, target: g } = frame(t, FOV, size.width / Math.max(1, size.height));
+    void c.setLookAt(p.x, p.y, p.z, g.x, g.y, g.z, !first.current && !reduced);
+    first.current = false;
+    lastInteraction.current = performance.now();
+    // O tamanho e o alvo são lidos no momento do voo, de propósito fora das dependências.
+  }, [selKey, reduced]);
+
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const bump = () => {
+      lastInteraction.current = performance.now();
+    };
+    c.addEventListener('controlstart', bump);
+    c.addEventListener('control', bump);
+    return () => {
+      c.removeEventListener('controlstart', bump);
+      c.removeEventListener('control', bump);
+    };
+  }, []);
+
+  useFrame((_, delta) => {
+    const c = ref.current;
+    if (!c) return;
+    const idleMs = performance.now() - lastInteraction.current;
+    if (!shouldAutoSpin({ hasSelection, reduced, idleMs })) return;
+    void c.rotate(SPIN_DEG_PER_S * DEG * Math.min(delta, 0.1), 0, false);
+  });
+
+  return (
+    <CameraControls
+      ref={ref}
+      makeDefault
+      minPolarAngle={10 * DEG}
+      maxPolarAngle={85 * DEG}
+      minDistance={12}
+      maxDistance={120}
+      smoothTime={0.25}
+    />
+  );
+}
+
+// ---------------------------------------------------------------- clique e hover
+
+interface PickerProps {
+  meshes: Map<string, Mesh>;
+  nodes: SceneNode[];
+  hoverEnabled: boolean;
+  onHover(tag: string | null): void;
+  onPick(tag: string | null): void;
+}
+
+function Picker({ meshes, nodes, hoverEnabled, onHover, onPick }: PickerProps) {
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const latest = useRef({ nodes, hoverEnabled, onHover, onPick, camera });
+  latest.current = { nodes, hoverEnabled, onHover, onPick, camera };
+
+  useEffect(() => {
+    const el = gl.domElement;
+    const raycaster = new Raycaster();
+    const ndc = new Vector2();
+    let down: { x: number; y: number; id: number } | null = null;
+    let hovered: string | null = null;
+    let raf = 0;
+    let lastMove: PointerEvent | null = null;
+
+    const hitsAt = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, latest.current.camera);
+      return raycaster
+        .intersectObjects([...meshes.values()], false)
+        .map((h) => ({ tag: (h.object.userData as { tag: string }).tag, distance: h.distance }));
+    };
+    const hit = (e: PointerEvent): string | null => pickTarget(hitsAt(e), latest.current.nodes);
+    const setHover = (tag: string | null) => {
+      if (tag === hovered) return;
+      hovered = tag;
+      el.style.cursor = tag ? 'pointer' : '';
+      latest.current.onHover(tag);
+    };
+
+    const onDown = (e: PointerEvent) => {
+      down = { x: e.clientX, y: e.clientY, id: e.pointerId };
+    };
+    const onUp = (e: PointerEvent) => {
+      const d = down;
+      down = null;
+      if (!d || d.id !== e.pointerId || e.button !== 0) return;
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= CLICK_SLOP_PX) return;
+      // Peça cinza (só contexto) não faz nada: a seleção atual fica.
+      const target = clickTarget(hitsAt(e), latest.current.nodes);
+      if (target !== CONTEXT_HIT) latest.current.onPick(target);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!latest.current.hoverEnabled || e.pointerType === 'touch') return;
+      if (e.buttons !== 0) return;
+      lastMove = e;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (lastMove) setHover(hit(lastMove));
+      });
+    };
+    const onLeave = () => {
+      lastMove = null;
+      setHover(null);
+    };
+
+    el.addEventListener('pointerdown', onDown);
+    el.addEventListener('pointerup', onUp);
+    el.addEventListener('pointermove', onMove);
+    el.addEventListener('pointerleave', onLeave);
+    return () => {
+      cancelAnimationFrame(raf);
+      el.removeEventListener('pointerdown', onDown);
+      el.removeEventListener('pointerup', onUp);
+      el.removeEventListener('pointermove', onMove);
+      el.removeEventListener('pointerleave', onLeave);
+    };
+  }, [gl, meshes]);
+
+  return null;
+}
+
+// ---------------------------------------------------------------- rótulos
+
+interface LabelView {
+  key: string;
+  dataKey: string;
+  anchor: Vec3;
+  title: string;
+  value: string;
+  tone: 'zone' | 'item' | 'selected' | 'hover';
+  color: string;
+}
+
+const HTML_STYLE = { pointerEvents: 'none' } as const;
+/** Espaço mínimo entre rótulos de zona empilhados (px). */
+const LABEL_GAP_PX = 4;
+
+/**
+ * Rótulos de zona da visão geral não se sobrepõem: a cada quadro, projeta a âncora de cada um,
+ * calcula o deslocamento com `declutterLabels` e o aplica pela variável `--dy` (o CSS só a usa
+ * no tom `zone`; rótulos de item, usados para mirar o clique, ficam exatamente na âncora).
+ */
+function ZoneLabelDeclutter({
+  zones,
+  layer,
+}: {
+  zones: { key: string; anchor: Vec3 }[];
+  layer: RefObject<HTMLDivElement | null>;
+}) {
+  const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  const v = useMemo(() => new Vector3(), []);
+  const sizes = useMemo(() => new WeakMap<HTMLElement, { text: string; w: number; h: number }>(), []);
+  useFrame(() => {
+    const root = layer.current;
+    if (!root) return;
+    const boxes: (LabelBox & { el: HTMLElement })[] = [];
+    for (const z of zones) {
+      const dataKey = z.key.slice(z.key.indexOf(':') + 1);
+      const el = root.querySelector<HTMLElement>(`[data-tone="zone"][data-holo-label="${CSS.escape(dataKey)}"]`);
+      if (!el) continue;
+      const text = el.textContent ?? '';
+      let m = sizes.get(el);
+      if (!m || m.text !== text || m.w === 0) {
+        m = { text, w: el.offsetWidth, h: el.offsetHeight };
+        sizes.set(el, m);
+      }
+      v.set(z.anchor.x, z.anchor.y, z.anchor.z).project(camera);
+      if (v.z > 1) continue;
+      const cx = ((v.x + 1) / 2) * size.width;
+      const cy = ((1 - v.y) / 2) * size.height;
+      boxes.push({ key: z.key, x: cx - m.w / 2, y: cy - m.h / 2, w: m.w, h: m.h, el });
+    }
+    if (boxes.length === 0) return;
+    const dy = declutterLabels(boxes, LABEL_GAP_PX);
+    for (const b of boxes) {
+      const value = `${Math.round(dy.get(b.key) ?? 0)}px`;
+      if (b.el.style.getPropertyValue('--dy') !== value) b.el.style.setProperty('--dy', value);
+    }
+  });
+  return null;
+}
+
+/**
+ * Um `Html` por rótulo possível (zonas, itens e o do hover), sempre montado: o conteúdo aparece e
+ * some, mas o `Html` não é desmontado a cada troca de seleção (ele cria e desmonta uma raiz React
+ * própria, o que no meio de uma renderização o React reclama no console). Pelo mesmo motivo os
+ * rótulos vão para uma camada nossa (`portal`), que existe desde o primeiro quadro: sem ela o `Html`
+ * troca de pai quando o r3f liga os eventos e recria a raiz.
+ */
+function Labels({
+  slots,
+  labels,
+  layer,
+}: {
+  slots: { key: string; anchor: Vec3 }[];
+  labels: LabelView[];
+  layer: RefObject<HTMLDivElement | null>;
+}) {
+  const byKey = new Map(labels.map((l) => [l.key, l]));
+  return (
+    <>
+      {slots.map((slot) => {
+        const l = byKey.get(slot.key);
+        const anchor = l?.anchor ?? slot.anchor;
+        return (
+          <Html
+            key={slot.key}
+            position={[anchor.x, anchor.y, anchor.z]}
+            center
+            zIndexRange={[1, 0]}
+            style={HTML_STYLE}
+            portal={layer as RefObject<HTMLElement>}
+          >
+            {l && (
+              <div
+                className={styles.label}
+                data-tone={l.tone}
+                {...(l.tone === 'hover' ? { 'data-holo-hover': l.dataKey } : { 'data-holo-label': l.dataKey })}
+                style={{ ['--c' as string]: l.color }}
+              >
+                <span>{l.title}</span>
+                <b>{l.value}</b>
+              </div>
+            )}
+          </Html>
+        );
+      })}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- canvas
+
+function zoneColor(paint: PaintMode, index: number): string {
+  return paint === 'zona' ? ZONE_PALETTE[((index % 6) + 6) % 6]! : LIME;
+}
+
+/** Holograma em Three.js (§6.1): o único arquivo com WebGL. */
+export function HoloCanvas({ scene, paint, selected, hoveredTag, onHover, onPick, active, mobile, onContextLost }: HoloCanvasProps) {
+  const [reduced] = useState(reducedMotion);
+  const clock = useMemo<Clock>(() => ({ t0: null, reduced }), [reduced]);
+  const meshes = useMemo(() => new Map<string, Mesh>(), []);
+  const register = useMemo(
+    () => (tag: string, mesh: Mesh | null) => {
+      if (mesh) meshes.set(tag, mesh);
+      else meshes.delete(tag);
+    },
+    [meshes],
+  );
+
+  const labelLayer = useRef<HTMLDivElement>(null);
+  const onContextLostRef = useRef(onContextLost);
+  onContextLostRef.current = onContextLost;
+  const [canvasEl, setCanvasEl] = useState<HTMLCanvasElement | null>(null);
+  useEffect(() => {
+    if (!canvasEl) return;
+    const lost = () => onContextLostRef.current();
+    canvasEl.addEventListener('webglcontextlost', lost);
+    return () => canvasEl.removeEventListener('webglcontextlost', lost);
+  }, [canvasEl]);
+
+  const selZone = selected?.kind === 'zone' ? scene.zones.find((z) => z.code === selected.key) : undefined;
+  const selNode =
+    selected?.kind === 'item' ? scene.nodes.find((n) => n.tag === selected.key && n.itemId !== null) : undefined;
+
+  const isDimmed = (n: SceneNode): boolean => {
+    if (selNode) return n.tag !== selNode.tag;
+    if (selZone) return n.zoneId !== selZone.id;
+    return false;
+  };
+
+  const plant = useMemo(() => sphereOfPlant(scene.nodes), [scene.nodes]);
+  const target = selNode ?? selZone ?? plant;
+  const selKey = selNode ? `item:${selNode.tag}` : selZone ? `zone:${selZone.code}` : '';
+
+  const nodeColor = new Map<string, string>();
+  const nodes = scene.nodes.map((n, index) => {
+    const params = visualParams(n.visual, paint, n.zoneIndex, {
+      hovered: !mobile && hoveredTag === n.tag && n.visual !== 'context',
+      dimmed: isDimmed(n),
+    });
+    nodeColor.set(n.tag, params.color);
+    return { n, index, params: n.lowPick ? { ...params, fill: params.fill * BACKDROP_FILL_SCALE } : params };
+  });
+
+  const labels: LabelView[] = labelsFor(
+    { selectedItemTag: selNode?.tag ?? null, selectedZoneCode: selZone?.code ?? null, mobile },
+    scene,
+  ).map((l) => {
+    const [kind, dataKey] = [l.key.slice(0, l.key.indexOf(':')), l.key.slice(l.key.indexOf(':') + 1)];
+    const zone = kind === 'zone' ? scene.zones.find((z) => z.code === dataKey) : undefined;
+    return {
+      ...l,
+      dataKey,
+      color: zone ? zoneColor(paint, zone.index) : (nodeColor.get(dataKey) ?? LIME),
+    };
+  });
+  const hovered = !mobile && hoveredTag ? scene.nodes.find((n) => n.tag === hoveredTag && n.itemId !== null) : undefined;
+  if (hovered && !labels.some((l) => l.dataKey === hovered.tag)) {
+    labels.push({
+      key: 'hover',
+      dataKey: hovered.tag,
+      anchor: hovered.anchor,
+      title: `${hovered.name} · `,
+      value: fmtPct(hovered.percent),
+      tone: 'hover',
+      color: nodeColor.get(hovered.tag) ?? LIME,
+    });
+  }
+
+  const zoneSlots = useMemo(
+    () => scene.zones.map((z) => ({ key: `zone:${z.code}`, anchor: z.anchor })),
+    [scene.zones],
+  );
+  const slots = useMemo(
+    () => [
+      ...zoneSlots,
+      ...scene.nodes.filter((n) => n.itemId !== null).map((n) => ({ key: `item:${n.tag}`, anchor: n.anchor })),
+      { key: 'hover', anchor: { x: 0, y: 0, z: 0 } },
+    ],
+    [zoneSlots, scene.nodes],
+  );
+
+  const offset = mobile
+    ? { x: 0, lift: selected ? SHEET_LIFT : 0 }
+    : { x: (HUD_LEFT_PX - (selected ? HUD_DETAIL_PX : 0)) / 2, lift: 0 };
+
+  return (
+    <div className={styles.root}>
+      <Canvas
+        frameloop={active ? 'always' : 'never'}
+        dpr={[1, 1.5]}
+        gl={{ alpha: true, antialias: true }}
+        camera={{ fov: FOV, near: 0.5, far: 1000, position: [60, 40, 70] }}
+        onCreated={({ gl }) => {
+          gl.setClearColor(0x000000, 0);
+          gl.domElement.dataset.testid = 'holo-canvas';
+          setCanvasEl(gl.domElement);
+        }}
+      >
+        <Stage reduced={reduced} />
+        {nodes.map(({ n, index, params }) => (
+          <HoloNode
+            key={n.tag}
+            sn={n}
+            params={params}
+            index={index}
+            count={nodes.length}
+            clock={clock}
+            register={register}
+          />
+        ))}
+        <Labels slots={slots} labels={labels} layer={labelLayer} />
+        <ZoneLabelDeclutter zones={zoneSlots} layer={labelLayer} />
+        <CameraRig selKey={selKey} hasSelection={selected !== null} target={target} offset={offset} reduced={reduced} />
+        <Picker meshes={meshes} nodes={scene.nodes} hoverEnabled={!mobile} onHover={onHover} onPick={onPick} />
+      </Canvas>
+      <div className={styles.film} aria-hidden="true" />
+      <div ref={labelLayer} className={styles.labels} />
+    </div>
+  );
+}
+
+export default HoloCanvas;

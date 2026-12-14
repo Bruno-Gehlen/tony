@@ -1,0 +1,187 @@
+/* HUD do holograma (§6.1): painéis DOM por cima do canvas. */
+.holo {
+  --holo-rgb: 196, 236, 84;
+  position: relative;
+  overflow: hidden;
+  /* Ocupa a área do <main> inteira, abaixo da barra superior (altura medida em `--topbar-h`), sem faixa vazia embaixo. */
+  margin: -20px -24px -48px;
+  height: calc(100dvh - var(--topbar-h, 57px));
+  min-height: 520px;
+  background: radial-gradient(ellipse at 55% 45%, #0f2c1d 0%, var(--bg) 70%);
+}
+.canvas { position: absolute; inset: 0; }
+.canvas > * { width: 100%; height: 100%; }
+
+.hud {
+  position: absolute;
+  z-index: 2;
+  border-radius: 10px;
+  border: 1px solid rgba(var(--holo-rgb), 0.2);
+  background: rgba(9, 27, 18, 0.74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: var(--text);
+}
+/* Cantoneiras HUD: borda lima de 10 px nos quatro cantos. */
+.hud::before,
+.hud::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border-radius: 10px;
+}
+.hud::before {
+  background:
+    linear-gradient(var(--lime), var(--lime)) top left / 10px 1.5px no-repeat,
+    linear-gradient(var(--lime), var(--lime)) top left / 1.5px 10px no-repeat,
+    linear-gradient(var(--lime), var(--lime)) top right / 10px 1.5px no-repeat,
+    linear-gradient(var(--lime), var(--lime)) top right / 1.5px 10px no-repeat;
+}
+.hud::after {
+  background:
+    linear-gradient(var(--lime), var(--lime)) bottom left / 10px 1.5px no-repeat,
+    linear-gradient(var(--lime), var(--lime)) bottom left / 1.5px 10px no-repeat,
+    linear-gradient(var(--lime), var(--lime)) bottom right / 10px 1.5px no-repeat,
+    linear-gradient(var(--lime), var(--lime)) bottom right / 1.5px 10px no-repeat;
+}
+
+.tl { top: 18px; left: 18px; width: 318px; max-height: calc(100% - 120px); overflow: auto; padding: 16px 16px 10px; }
+.tr { top: 18px; right: 18px; width: 300px; padding: 12px 14px; }
+.bl { bottom: 18px; left: 18px; padding: 12px 14px; }
+.bc { bottom: 18px; left: 50%; transform: translateX(-50%); padding: 8px 10px; display: flex; align-items: center; gap: 12px; }
+/* Só no desktop: o painel de detalhe ocupa a direita; no celular ele é uma gaveta embaixo. */
+.hasDetail:not(.mobile) .bc { left: calc(50% - 200px); }
+.detail { top: 18px; right: 18px; bottom: 18px; width: 392px; overflow: auto; }
+.note { position: absolute; z-index: 1; right: 18px; bottom: 10px; margin: 0; font-size: 11px; color: var(--dim); letter-spacing: 0.06em; pointer-events: none; }
+.hasDetail:not(.mobile) .note { right: 428px; }
+
+.label { margin: 0; font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: var(--label-spacing); text-transform: uppercase; color: var(--muted); }
+.muted { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+.projName { font-size: 17px; font-weight: 650; margin: 6px 0 12px; }
+
+.ringRow { display: flex; align-items: center; gap: 14px; }
+.ring { position: relative; width: 84px; height: 84px; flex: none; }
+.ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.ringValue { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 22px var(--font-mono); color: var(--lime); }
+.phase { font-size: 15px; font-weight: 600; margin: 3px 0; }
+.divider { height: 1px; background: rgba(var(--holo-rgb), 0.15); margin: 14px 0 10px; }
+
+.zones { list-style: none; margin: 6px 0 0; padding: 0; }
+.zone {
+  --c: var(--lime);
+  display: grid;
+  grid-template-columns: 10px 26px 1fr 70px 40px;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 12px);
+  min-height: 36px;
+  margin: 0 -6px;
+  padding: 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.zone:hover, .zone[aria-pressed='true'] { background: rgba(var(--holo-rgb), 0.08); }
+.dot { width: 8px; height: 8px; border-radius: 2px; background: var(--c); }
+.code { font-family: var(--font-mono); font-size: 11px; color: var(--muted); }
+.zoneBar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.zoneBar i { display: block; height: 100%; background: var(--c); }
+.pct { font: 12px var(--font-mono); text-align: right; }
+
+.feed { list-style: none; margin: 4px 0 0; padding: 0; }
+.feed li { display: flex; gap: 10px; margin-top: 9px; font-size: 12.5px; line-height: 1.4; }
+.feed time { flex: none; width: 52px; padding-top: 2px; font: 10.5px var(--font-mono); color: var(--dim); }
+.feed b { font-weight: 600; }
+.photoCount { color: var(--lime); font: 11px var(--font-mono); }
+
+.legend { list-style: none; display: flex; flex-direction: column; gap: 6px; margin: 8px 0 0; padding: 0; }
+.legend li { display: flex; align-items: center; gap: 9px; font-size: 12px; }
+.sw { width: 22px; height: 13px; flex: none; border-radius: 2px; border: 1px solid var(--sc); background: transparent; }
+.sw[data-swatch='outline'] { border-style: dashed; opacity: 0.65; }
+.sw[data-swatch='translucent'] { background: color-mix(in srgb, var(--sc) 12%, transparent); }
+.sw[data-swatch='assembling'] { background: color-mix(in srgb, var(--sc) 28%, transparent); animation: pulse 1.6s ease-in-out infinite; }
+.sw[data-swatch='assembled'] { background: color-mix(in srgb, var(--sc) 55%, transparent); }
+.sw[data-swatch='tested'] { background: color-mix(in srgb, var(--sc) 85%, transparent); box-shadow: 0 0 8px var(--sc); }
+.sw[data-swatch='zone'] { background: color-mix(in srgb, var(--sc) 45%, transparent); }
+.sw[data-swatch='context'] { background: color-mix(in srgb, var(--sc) 10%, transparent); }
+@keyframes pulse { 50% { opacity: 0.45; } }
+
+.seg { display: inline-flex; border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; background: rgba(0, 0, 0, 0.15); }
+.seg button { min-height: 36px; padding: 0 11px; border: 0; background: transparent; color: var(--muted); font: 11px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line2); }
+.seg button[aria-pressed='true'] { background: var(--card2); color: var(--text); }
+.btn { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 11px; border: 1px solid var(--line2); border-radius: 7px; background: var(--card); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+.btn:hover { border-color: var(--lime); }
+
+/* Detalhe da zona */
+.zonePanel { padding: 18px; }
+.zoneHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.zoneTitle { margin: 6px 0 4px; font-size: 21px; font-weight: 650; line-height: 1.2; }
+.close { flex: none; width: 44px; height: 44px; border: 1px solid var(--line2); border-radius: 8px; background: transparent; color: var(--muted); font-size: 20px; cursor: pointer; }
+.bigPct { display: flex; align-items: baseline; gap: 10px; margin: 16px 0 8px; }
+.bigPctValue { font: 700 40px var(--font-mono); line-height: 1; color: var(--lime); }
+.bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--lime); }
+.sectionLabel { margin-top: 20px; }
+.zoneItems { list-style: none; margin: 8px 0 0; padding: 0; }
+.zoneItem {
+  display: grid;
+  grid-template-columns: 1fr auto 48px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.zoneItem:hover { background: rgba(var(--holo-rgb), 0.06); }
+.zoneItemTag { display: block; font: 11px var(--font-mono); color: var(--dim); letter-spacing: 0.06em; }
+.noNode { display: block; font-size: 11.5px; color: var(--muted); font-style: italic; }
+
+/* Celular: holograma em tela cheia; resumo num botão; detalhe numa gaveta que sobe de baixo. */
+.mobile { margin: -14px -14px -40px; height: calc(100dvh - var(--topbar-h, 102px)); min-height: 420px; }
+.zonesToggle { position: absolute; z-index: 3; top: 12px; left: 12px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line2); border-radius: 8px; background: rgba(9, 27, 18, 0.85); color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.mobile .tl { top: 64px; left: 12px; right: 12px; width: auto; max-height: calc(100% - 140px); }
+/* "Pintar por" numa linha própria: os três botões e "Visão geral" cabem inteiros em 360 px. */
+.mobile .bc { bottom: 12px; left: 12px; right: 12px; transform: none; flex-wrap: wrap; justify-content: center; row-gap: 4px; padding: 6px 8px; gap: 8px; }
+.mobile .bc > .label { flex-basis: 100%; text-align: center; }
+.mobile .seg button { padding: 0 9px; }
+.mobile .seg button, .mobile .btn, .mobile .zone { min-height: 44px; }
+.mobile .note { right: 12px; bottom: 100px; }
+.sheet {
+  position: absolute;
+  z-index: 4;
+  outline: none;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 70%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px 14px 0 0;
+  border: 1px solid rgba(var(--holo-rgb), 0.25);
+  border-bottom: 0;
+  background: rgba(9, 27, 18, 0.96);
+  animation: sheetUp 250ms ease both;
+}
+.sheetBar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px 0; }
+.handle { width: 44px; height: 5px; margin: 0 auto; border-radius: 3px; background: var(--line2); }
+.sheetClose { min-height: 44px; padding: 0 12px; border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.sheetBody { overflow: auto; }
+@keyframes sheetUp { from { transform: translateY(100%); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .sheet, .sw[data-swatch='assembling'] { animation: none; }
+}

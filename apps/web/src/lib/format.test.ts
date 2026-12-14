@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtBytes, fmtDeviation, fmtPct, fmtRelative } from './format';
+import { fmtBytes, fmtDeviation, fmtPct, fmtPp, fmtRelative } from './format';
 
 describe('format', () => {
   it('fmtDeviation', () => {
@@ -17,6 +17,10 @@ describe('format', () => {
 
   it('fmtPct arredonda e põe %, null vira —', () => {
     expect([null, 0, 54.5, 74, 100].map(fmtPct)).toEqual(['—', '0%', '55%', '74%', '100%']);
+  });
+
+  it('fmtPp mostra o sinal, arredonda e null vira —', () => {
+    expect([null, 0, 0.4, -4, 2, -3.6].map(fmtPp)).toEqual(['—', '0 p.p.', '0 p.p.', '−4 p.p.', '+2 p.p.', '−4 p.p.']);
   });
 
   it('fmtBytes', () => {

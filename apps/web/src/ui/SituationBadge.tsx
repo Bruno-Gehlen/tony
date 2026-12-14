@@ -1,7 +1,7 @@
 import { SITUATION_LABEL, type Situation } from '@tony/shared';
 import { Badge } from './Badge';
 
-const ICON: Record<Situation, string> = { on_track: '✓', attention: '!', late: '✕' };
+const ICON: Record<Situation, string> = { on_track: '✓', attention: '!', late: '▲' };
 const TONE = { on_track: 'ok', attention: 'warn', late: 'bad' } as const;
 
 /** Situação sempre com ícone + rótulo; sem situação (item sem planejamento) → "—". */

@@ -17,6 +17,10 @@ if (typeof window.matchMedia !== 'function') {
   })) as typeof window.matchMedia;
 }
 
+// jsdom não tem WebGL (e reclama no console ao pedir um contexto): `hasWebGL2()` dá `false`.
+// Testes que precisam do holograma usam `vi.mock('…/lib/webgl')`.
+HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   cleanup();

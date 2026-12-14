@@ -40,6 +40,7 @@ describe('Aba Pendências do cliente', () => {
     expect(titles).toEqual(['Terraplenagem', 'Energia', 'Licença ambiental']);
     const late = screen.getByDisplayValue('Terraplenagem').closest('tr')!;
     expect(within(late).getByText('vencida')).toBeInTheDocument();
+    expect(late).toHaveTextContent('▲ vencida');
     const soon = screen.getByDisplayValue('Energia').closest('tr')!;
     expect(within(soon).getByText('vence em breve')).toBeInTheDocument();
     expect(within(soon).getByText('Aberta')).toBeInTheDocument();

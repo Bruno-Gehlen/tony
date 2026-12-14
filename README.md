@@ -49,6 +49,26 @@ Upload de fotos e documentos: o navegador envia direto ao MinIO por URL pré-ass
 
 Em desenvolvimento use `COOKIE_SECURE=false` (já no `.env.example`), senão o navegador não guarda o cookie de sessão em `http://localhost`.
 
+### Tela do cliente
+
+Entre com `cliente@demo.local` (senha `demo-tony-1234`) em `http://localhost:5173/entrar`. Rotas:
+
+- `/p`: projetos que o usuário pode ver; com um só, abre direto nele (`/p/0427` na demonstração).
+- `/p/:codigo`: aba **Acompanhamento**, com os modos **Holograma** e **Dados**. O estado fica na URL (`?modo=dados&item=CT-01&zona=Z3&pintar=status`): recarregar, voltar e compartilhar o link mostram a mesma coisa.
+- `/p/:codigo/fotos` e `/p/:codigo/documentos`: abas **Fotos** e **Documentos**. Voltar pela aba Acompanhamento reabre o mesmo modo.
+- Código inexistente ou de outra organização (ex.: `/p/9999`): "Projeto não encontrado."
+
+A tecla **D** alterna entre Holograma e Dados (fora de campos de texto). No celular (largura ≤ 760 px) a tela abre no modo Dados. Sem WebGL, a tela fica no modo Dados com um aviso. Admin e líder também abrem a tela do cliente, com o link "Painel".
+
+Até a Fase 2, o holograma mostra a **usina de demonstração** (`@tony/demo-model`) para todo projeto, ligada aos itens pela tag; item cuja tag não existe nela aparece como "sem peça no modelo 3D". O modelo 3D real (GLB) por projeto chega na Fase 2.
+
+#### Verificações manuais de desempenho
+
+O ambiente de testes automáticos não tem GPU nem rede real, então estas duas conferências são feitas à mão, num notebook comum:
+
+- **Holograma a ≥ 30 fps em 1080p com vídeo integrado:** abra `/p/0427` no Chrome em tela cheia a 1920 × 1080, abra o DevTools → menu ⋮ → More tools → **Rendering** → marque **Frame Rendering Stats** e observe o contador de quadros por uns 30 s, girando e clicando nas peças. Deve ficar em 30 fps ou mais.
+- **Tela do cliente interativa em < 3 s a 20 Mbps:** com o build de produção (`pnpm --filter @tony/web build` + `vite preview` ou a imagem nginx), rode o **Lighthouse** (DevTools → Lighthouse, modo Navigation) com a limitação de rede ajustada para cerca de 20 Mbps, ou use o throttling do DevTools (aba Network → perfil personalizado de 20 Mbps) e recarregue `/p/0427` sem cache. O tempo até a tela ficar interativa (Time to Interactive / o holograma respondendo ao clique) deve ser menor que 3 s.
+
 ### Testes ponta a ponta do painel (Playwright)
 
 Exigem apenas o Postgres local (papel `tony` com `CREATEDB`); não usam MinIO nem SMTP e nenhum cenário envia arquivo. Os testes alteram dados, por isso rodam num banco próprio, `tony_e2e`, que é apagado, recriado, migrado e povoado com o seed de demonstração a cada execução (script `pnpm --filter @tony/api e2e:reset`, chamado pelo `webServer` da API antes de ela subir). O banco `tony` de desenvolvimento não é tocado.

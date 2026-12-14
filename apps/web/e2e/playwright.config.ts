@@ -5,7 +5,7 @@ const chromiumPath = process.env.PW_CHROMIUM_PATH;
 
 export default defineConfig({
   testDir: '.',
-  testMatch: 'panel.spec.ts',
+  testMatch: ['panel.spec.ts', 'client.spec.ts'],
   // Os cenários alteram o mesmo banco: um de cada vez, na ordem.
   fullyParallel: false,
   workers: 1,
