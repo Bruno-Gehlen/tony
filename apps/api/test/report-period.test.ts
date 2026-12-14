@@ -12,6 +12,11 @@ describe('períodos do relatório', () => {
     expect(reportMonths('2026-08-20', '2026-10-02', '2026-12-14')).toHaveLength(3);
   });
 
+  it('reportMonths nunca volta vazio: início depois do mês atual vira [mês atual]', () => {
+    expect(reportMonths('2027-02-01', null, '2026-12-14')).toEqual(['2026-12']);
+    expect(reportMonths('2026-08-20', '2027-01-05', '2026-12-14')).toEqual(['2026-12']);
+  });
+
   it('defaultPeriod: último mês fechado; senão o atual', () => {
     expect(defaultPeriod(['2026-12', '2026-11', '2026-10'], '2026-12-14')).toBe('2026-11');
     expect(defaultPeriod(['2026-12'], '2026-12-14')).toBe('2026-12');

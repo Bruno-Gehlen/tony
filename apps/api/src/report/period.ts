@@ -29,11 +29,15 @@ export function monthLabel(month: string): string {
   return `${MONTHS[m - 1]} de ${y}`;
 }
 
-/** Meses disponíveis: do mais tardio entre o mês do contrato e o do 1º snapshot até o mês atual; mais recente primeiro. */
+/**
+ * Meses disponíveis: do mais tardio entre o mês do contrato e o do 1º snapshot até o mês atual; mais recente
+ * primeiro. Nunca vazio: se o início cai depois do mês atual (contrato futuro), só o mês atual.
+ */
 export function reportMonths(contractDate: IsoDate, firstSnapshot: IsoDate | null, today: IsoDate): string[] {
   let first = monthOf(contractDate);
   if (firstSnapshot && monthOf(firstSnapshot) > first) first = monthOf(firstSnapshot);
   const current = monthOf(today);
+  if (first > current) return [current];
   const out: string[] = [];
   for (let m = first; m <= current; m = nextMonth(m)) out.push(m);
   return out.reverse();
