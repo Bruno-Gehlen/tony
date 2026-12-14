@@ -7,7 +7,7 @@ services:
       POSTGRES_PASSWORD: tony
       POSTGRES_DB: tony
     ports:
-      - '5432:5432'
+      - '5439:5432'  # 5439 no seu PC, para não colidir com um Postgres instalado no sistema
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

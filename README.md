@@ -36,7 +36,7 @@ Endereços:
 - API: `http://localhost:3000` (saúde em `/api/health`)
 - Mailpit (todo e-mail enviado pelo sistema: convites, recuperação de senha): `http://localhost:8025`
 - MinIO (fotos e documentos): console em `http://localhost:9001` (`tony` / `tony-minio-secret`)
-- Postgres: `localhost:5432` (usuário, senha e banco `tony`)
+- Postgres: `localhost:5439` (porta 5439 no seu PC; dentro do Docker continua 5432) (usuário, senha e banco `tony`)
 
 A configuração da API em Docker fica em `infra/docker-compose.yml`; os serviços de apoio, em `infra/compose.servicos.yml`. O `.env.example` só é necessário para rodar a API fora do Docker (`cp .env.example .env`, `set -a; . ./.env; set +a`, `pnpm --filter @tony/api seed` e `pnpm --filter @tony/api dev`, com `pnpm backend:stop` antes e só os serviços de apoio de pé).
 
@@ -109,6 +109,6 @@ O Playwright sobe a API em :3000 (`DATABASE_URL` do `tony_e2e`, `COOKIE_SECURE=f
 Os testes da API usam um Postgres real (o banco `tony_test` é criado se não existir):
 
 ```sh
-TEST_DATABASE_URL=postgres://tony:tony@localhost:5432/tony_test pnpm test
+TEST_DATABASE_URL=postgres://tony:tony@localhost:5439/tony_test pnpm test
 pnpm typecheck
 ```
