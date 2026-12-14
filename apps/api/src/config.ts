@@ -6,7 +6,10 @@ export interface Config {
   port: number;
   cookieSecure: boolean;
   s3: {
+    /** Endereço que a API usa para falar com o S3/MinIO (ex.: `http://minio:9000` dentro do Docker). */
     endpoint: string;
+    /** Endereço que o navegador alcança, usado nas URLs pré-assinadas. Padrão: o mesmo de `endpoint`. */
+    publicEndpoint: string;
     region: string;
     bucket: string;
     accessKey: string;
@@ -50,6 +53,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().default(3000),
   COOKIE_SECURE: boolString(true),
   S3_ENDPOINT: z.string().default('http://localhost:9000'),
+  S3_PUBLIC_ENDPOINT: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
   S3_BUCKET: z.string().default('tony'),
   S3_ACCESS_KEY: z.string().default('tony'),
@@ -70,6 +74,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cookieSecure: e.COOKIE_SECURE,
     s3: {
       endpoint: e.S3_ENDPOINT,
+      publicEndpoint: e.S3_PUBLIC_ENDPOINT || e.S3_ENDPOINT,
       region: e.S3_REGION,
       bucket: e.S3_BUCKET,
       accessKey: e.S3_ACCESS_KEY,

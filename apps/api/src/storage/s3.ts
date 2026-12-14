@@ -10,19 +10,23 @@ import type { Config } from '../config.js';
 import { SIGNED_URL_TTL_SECONDS, type Storage } from './storage.js';
 
 export function createS3Storage(config: Config['s3']): Storage {
-  const client = new S3Client({
-    endpoint: config.endpoint,
-    region: config.region,
-    forcePathStyle: config.forcePathStyle,
-    credentials: { accessKeyId: config.accessKey, secretAccessKey: config.secretKey },
-  });
+  const clientFor = (endpoint: string) =>
+    new S3Client({
+      endpoint,
+      region: config.region,
+      forcePathStyle: config.forcePathStyle,
+      credentials: { accessKeyId: config.accessKey, secretAccessKey: config.secretKey },
+    });
+  const client = clientFor(config.endpoint);
+  // A assinatura inclui o host: as URLs entregues ao navegador são assinadas para o endereço público.
+  const signer = config.publicEndpoint === config.endpoint ? client : clientFor(config.publicEndpoint);
   const Bucket = config.bucket;
 
   return {
     async presignPut(key, contentType, maxBytes) {
       // `ContentLength` entra na assinatura: o envio precisa ter exatamente esse tamanho.
       const url = await getSignedUrl(
-        client,
+        signer,
         new PutObjectCommand({ Bucket, Key: key, ContentType: contentType, ContentLength: maxBytes }),
         { expiresIn: SIGNED_URL_TTL_SECONDS },
       );
@@ -30,7 +34,7 @@ export function createS3Storage(config: Config['s3']): Storage {
     },
     async presignGet(key, opts) {
       return getSignedUrl(
-        client,
+        signer,
         new GetObjectCommand({
           Bucket,
           Key: key,

@@ -1,0 +1,52 @@
+# Serviços de apoio, usados por docker-compose.yml (desenvolvimento) e docker-compose.prod.yml.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: tony
+      POSTGRES_PASSWORD: tony
+      POSTGRES_DB: tony
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U tony -d tony']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # A MinIO deixou de publicar imagens no Docker Hub (minio/minio e minio/mc não existem mais).
+  # pgsty/minio e pgsty/mc são builds da comunidade do mesmo código, com a versão fixada.
+  minio:
+    image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: tony
+      MINIO_ROOT_PASSWORD: tony-minio-secret
+    ports:
+      - '9000:9000'
+      - '9001:9001'
+    volumes:
+      - miniodata:/data
+
+  # Espera o MinIO responder e cria o bucket `tony` (se já existir, não faz nada).
+  minio-init:
+    image: pgsty/mc:RELEASE.2026-12-07T07-00-00Z
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 tony tony-minio-secret >/dev/null 2>&1; do sleep 1; done &&
+      mc mb --ignore-existing local/tony
+      "
+
+  mailpit:
+    image: axllent/mailpit
+    ports:
+      - '1025:1025'
+      - '8025:8025'
+
+volumes:
+  pgdata:
+  miniodata:

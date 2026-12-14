@@ -7,6 +7,13 @@
   },
   "type": "module",
   "scripts": {
+    "backend": "docker compose -f infra/docker-compose.yml up -d --build && docker compose -f infra/docker-compose.yml logs -f api",
+    "backend:logs": "docker compose -f infra/docker-compose.yml logs -f api",
+    "backend:stop": "docker compose -f infra/docker-compose.yml down",
+    "backend:reset": "docker compose -f infra/docker-compose.yml down -v",
+    "dev": "pnpm --filter @tony/web dev",
+    "prod": "docker compose -f infra/docker-compose.prod.yml up -d --build",
+    "prod:stop": "docker compose -f infra/docker-compose.prod.yml down",
     "test": "vitest run",
     "typecheck": "pnpm -r typecheck"
   },

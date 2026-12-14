@@ -1,83 +1,39 @@
+# Desenvolvimento: serviços de apoio + API (recarrega ao editar). Suba com `pnpm backend` na raiz.
+# O site roda fora do Docker, com `pnpm dev` (Vite em :5173, repassa /api para :3000).
+name: tony
+
+include:
+  - compose.servicos.yml
+
 services:
-  postgres:
-    image: postgres:16
-    environment:
-      POSTGRES_USER: tony
-      POSTGRES_PASSWORD: tony
-      POSTGRES_DB: tony
-    ports:
-      - '5432:5432'
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U tony -d tony']
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: tony
-      MINIO_ROOT_PASSWORD: tony-minio-secret
-    ports:
-      - '9000:9000'
-      - '9001:9001'
-    volumes:
-      - miniodata:/data
-    healthcheck:
-      test: ['CMD', 'mc', 'ready', 'local']
-      interval: 5s
-      timeout: 3s
-      retries: 10
-
-  minio-init:
-    image: minio/mc
-    depends_on:
-      minio:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set local http://minio:9000 tony tony-minio-secret &&
-      mc mb --ignore-existing local/tony
-      "
-
-  mailpit:
-    image: axllent/mailpit
-    ports:
-      - '1025:1025'
-      - '8025:8025'
-
-  # Perfil `full`: API e front em imagens (docker compose --profile full up --build). Painel em http://localhost:8080.
   api:
-    profiles: [full]
     build:
       context: ..
-      dockerfile: apps/api/Dockerfile
+      dockerfile: apps/api/Dockerfile.dev
     depends_on:
       postgres:
         condition: service_healthy
       minio-init:
         condition: service_completed_successfully
+    ports:
+      - '3000:3000'
     environment:
       DATABASE_URL: postgres://tony:tony@postgres:5432/tony
-      WEB_ORIGIN: http://localhost:8080
+      WEB_ORIGIN: http://localhost:5173
       COOKIE_SECURE: 'false'
-      TRUST_PROXY: 'true'
       S3_ENDPOINT: http://minio:9000
+      # As URLs de envio e de leitura de arquivos são abertas pelo navegador, no seu PC.
+      S3_PUBLIC_ENDPOINT: http://localhost:9000
       SMTP_URL: smtp://mailpit:1025
-
-  web:
-    profiles: [full]
-    build:
-      context: ..
-      dockerfile: apps/web/Dockerfile
-    depends_on:
-      - api
-    ports:
-      - '8080:80'
-
-volumes:
-  pgdata:
-  miniodata:
+      # No Windows e no macOS o volume nem sempre avisa mudanças: verifica os arquivos periodicamente.
+      CHOKIDAR_USEPOLLING: 'true'
+    volumes:
+      - ../apps/api/src:/repo/apps/api/src
+      - ../apps/api/drizzle:/repo/apps/api/drizzle
+      - ../packages/shared/src:/repo/packages/shared/src
+    healthcheck:
+      test: ['CMD', 'node', '-e', "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 20s

@@ -3,55 +3,76 @@ projeto para visualização/acompanhamento de entrega das UTMs
 
 ## Ambiente local
 
-Requisitos: Node 22, pnpm 10 e Docker (ou um Postgres 16 local com o papel `tony`/`tony`).
+Requisitos: Node 22, pnpm 10 (`corepack enable`) e Docker Desktop recente (Compose 2.20 ou mais novo).
+
+São dois terminais, ambos na raiz do repositório:
 
 ```sh
-pnpm install
-cp .env.example .env
-docker compose -f infra/docker-compose.yml up -d   # Postgres, MinIO (bucket `tony`) e Mailpit
+pnpm install          # uma vez (e depois de cada git pull que mude dependências)
+
+# Terminal 1: banco, MinIO, Mailpit e API, já configurados
+pnpm backend
+
+# Terminal 2: o site
+pnpm dev              # http://localhost:5173
 ```
 
+`pnpm backend` sobe tudo em Docker e fica mostrando o log da API (Ctrl+C só fecha o log; os containers continuam rodando). Na primeira vez a API cria o banco e a **usina de demonstração** (projeto 0427) com três usuários, todos com a senha `demo-tony-1234`: `admin@demo.local`, `lider@demo.local` e `cliente@demo.local`. Nas vezes seguintes os dados continuam onde estavam.
+
+A API recarrega sozinha quando você edita `apps/api/src`, `apps/api/drizzle` ou `packages/shared/src` (no Windows e no macOS pode levar alguns segundos). Mudou `package.json` ou o lockfile? Rode `pnpm backend` de novo, que reconstrói a imagem.
+
+| Comando | O que faz |
+| --- | --- |
+| `pnpm backend` | sobe (ou atualiza) os serviços e a API e mostra o log da API |
+| `pnpm backend:logs` | volta a mostrar o log da API |
+| `pnpm backend:stop` | para tudo, mantendo os dados |
+| `pnpm backend:reset` | para tudo e **apaga os dados** (na próxima subida a demonstração é recriada) |
+| `pnpm dev` | o site (Vite em :5173; `/api` vai para a API em :3000) |
+| `pnpm prod` / `pnpm prod:stop` | conferência "como em produção" (abaixo) |
+
+Endereços:
+
+- Site: `http://localhost:5173/entrar`
+- API: `http://localhost:3000` (saúde em `/api/health`)
+- Mailpit (todo e-mail enviado pelo sistema: convites, recuperação de senha): `http://localhost:8025`
+- MinIO (fotos e documentos): console em `http://localhost:9001` (`tony` / `tony-minio-secret`)
 - Postgres: `localhost:5432` (usuário, senha e banco `tony`)
-- MinIO: API em `localhost:9000`, console em `localhost:9001` (`tony` / `tony-minio-secret`)
-- Mailpit: SMTP em `localhost:1025`, interface em `localhost:8025`
 
-### API
+A configuração da API em Docker fica em `infra/docker-compose.yml`; os serviços de apoio, em `infra/compose.servicos.yml`. O `.env.example` só é necessário para rodar a API fora do Docker (`cp .env.example .env`, `set -a; . ./.env; set +a`, `pnpm --filter @tony/api seed` e `pnpm --filter @tony/api dev`, com `pnpm backend:stop` antes e só os serviços de apoio de pé).
+
+O snapshot diário de progresso roda às 00:05 (America/Sao_Paulo) por pg-boss, no mesmo Postgres. Depois de alterar `apps/api/src/db/schema.ts`: `pnpm --filter @tony/api drizzle-kit generate`.
+
+**Fotos e documentos:** o navegador envia direto ao MinIO por URL pré-assinada. Dentro do Docker a API fala com o MinIO por `http://minio:9000` (`S3_ENDPOINT`), mas assina as URLs para `http://localhost:9000` (`S3_PUBLIC_ENDPOINT`), que é o endereço que o navegador alcança. Se o envio falhar com erro de CORS no console do navegador, libere as origens do site no MinIO e reinicie-o:
 
 ```sh
-set -a; . ./.env; set +a
-pnpm --filter @tony/api seed         # migra e cria a usina de demonstração (projeto 0427) e os usuários demo
-pnpm --filter @tony/api dev          # migra, garante os modelos de etapa e sobe em :3000
-pnpm --filter @tony/api build        # gera apps/api/dist/server.js
+docker compose -f infra/docker-compose.yml run --rm --entrypoint sh minio-init -c 'mc alias set local http://minio:9000 tony tony-minio-secret && mc admin config set local api cors_allow_origin="http://localhost:5173,http://localhost:8080"'
+docker compose -f infra/docker-compose.yml restart minio
 ```
 
-Usuários da demonstração (senha `demo-tony-1234`): `admin@demo.local`, `lider@demo.local` e `cliente@demo.local`. O seed não roda com `NODE_ENV=production`.
+Em produção, configure o CORS do bucket para a origem pública do site e `S3_PUBLIC_ENDPOINT` para o endereço público do armazenamento.
 
-O snapshot diário de progresso roda às 00:05 (America/Sao_Paulo) por pg-boss, no mesmo Postgres.
+### Conferência "como em produção"
 
-Depois de alterar `apps/api/src/db/schema.ts`: `pnpm --filter @tony/api drizzle-kit generate`.
+```sh
+pnpm backend:stop     # mesmas portas: pare o ambiente de desenvolvimento antes
+pnpm prod             # site em http://localhost:8080
+pnpm prod:stop
+```
+
+Sobe as imagens de produção da API (`apps/api/Dockerfile`) e do site (nginx, `apps/web/Dockerfile`, que serve o estático e repassa `/api` sem buffer para o SSE), com banco e arquivos próprios (não mexe nos dados do desenvolvimento). Um serviço `seed` cria a mesma demonstração na primeira subida.
 
 ### Web (painel)
 
 ```sh
-pnpm --filter @tony/web dev          # Vite em :5173; `/api` passa pelo proxy para :3000 (suba a API antes)
 pnpm --filter @tony/web build        # typecheck + build estático em apps/web/dist
 pnpm vitest run apps/web             # testes do front (jsdom + MSW)
 ```
 
-Imagem de produção (nginx serve o estático e repassa `/api` para o serviço `api`, sem buffer para o SSE):
-
-```sh
-docker build -f apps/web/Dockerfile .
-docker compose -f infra/docker-compose.yml --profile full up --build   # painel em http://localhost:8080
-```
-
-Upload de fotos e documentos: o navegador envia direto ao MinIO por URL pré-assinada (outra origem), então o bucket precisa de CORS liberando `PUT` e `GET` a partir da origem do painel (`http://localhost:5173` em desenvolvimento, `http://localhost:8080` no perfil `full`). Ex. com o MinIO local: `mc admin config set local api cors_allow_origin="http://localhost:5173,http://localhost:8080"` e reiniciar o MinIO. Em produção, configure o CORS do bucket para a origem pública do painel.
-
-Em desenvolvimento use `COOKIE_SECURE=false` (já no `.env.example`), senão o navegador não guarda o cookie de sessão em `http://localhost`.
+Em desenvolvimento a API usa `COOKIE_SECURE=false` (já no compose e no `.env.example`), senão o navegador não guarda o cookie de sessão em `http://localhost`.
 
 ### Tela do cliente
 
-Entre com `cliente@demo.local` (senha `demo-tony-1234`) em `http://localhost:5173/entrar`. Rotas:
+Com `pnpm backend` e `pnpm dev` rodando, entre com `cliente@demo.local` (senha `demo-tony-1234`) em `http://localhost:5173/entrar`. Rotas:
 
 - `/p`: projetos que o usuário pode ver; com um só, abre direto nele (`/p/0427` na demonstração).
 - `/p/:codigo`: aba **Acompanhamento**, com os modos **Holograma** e **Dados**. O estado fica na URL (`?modo=dados&item=CT-01&zona=Z3&pintar=status`): recarregar, voltar e compartilhar o link mostram a mesma coisa.
@@ -71,11 +92,13 @@ O ambiente de testes automáticos não tem GPU nem rede real, então estas duas 
 
 ### Testes ponta a ponta do painel (Playwright)
 
-Exigem apenas o Postgres local (papel `tony` com `CREATEDB`); não usam MinIO nem SMTP e nenhum cenário envia arquivo. Os testes alteram dados, por isso rodam num banco próprio, `tony_e2e`, que é apagado, recriado, migrado e povoado com o seed de demonstração a cada execução (script `pnpm --filter @tony/api e2e:reset`, chamado pelo `webServer` da API antes de ela subir). O banco `tony` de desenvolvimento não é tocado.
+Exigem apenas o Postgres (o do `pnpm backend` serve: papel `tony` com `CREATEDB`); não usam MinIO nem SMTP e nenhum cenário envia arquivo. Os testes alteram dados, por isso rodam num banco próprio, `tony_e2e`, que é apagado, recriado, migrado e povoado com o seed de demonstração a cada execução (script `pnpm --filter @tony/api e2e:reset`, chamado pelo `webServer` da API antes de ela subir). O banco `tony` de desenvolvimento não é tocado.
 
 ```sh
 pnpm --filter @tony/web exec playwright install chromium   # uma vez
+docker compose -f infra/docker-compose.yml stop api        # libera a porta 3000 (pare também o `pnpm dev`)
 pnpm --filter @tony/web e2e
+pnpm backend                                               # depois, volta a API
 # com um Chromium já instalado: PW_CHROMIUM_PATH=/caminho/do/chromium pnpm --filter @tony/web e2e
 ```
 
