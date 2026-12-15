@@ -51,6 +51,8 @@ docker compose -f infra/docker-compose.yml restart minio
 
 Em produção, configure o CORS do bucket para a origem pública do site e `S3_PUBLIC_ENDPOINT` para o endereço público do armazenamento.
 
+**Relatório PDF:** a API converte o relatório em PDF com um Chromium headless (`playwright-core`), aberto na primeira geração e reaproveitado; no máximo 2 gerações ao mesmo tempo, 30 s cada. Nas imagens Docker da API o Chromium já vem instalado (`/ms-playwright`). Fora do Docker o `playwright-core` usa o Chromium do Playwright instalado na máquina (`pnpm --filter @tony/web exec playwright install chromium`, o mesmo dos testes ponta a ponta) ou o executável apontado por `CHROMIUM_PATH`.
+
 ### Conferência "como em produção"
 
 ```sh

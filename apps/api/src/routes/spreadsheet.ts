@@ -8,6 +8,7 @@ import { requireUser } from '../auth/plugin.js';
 import { httpError } from '../errors.js';
 import { publishSafe } from '../realtime/bus.js';
 import { buildPlanningTemplate, parsePlanningFile } from '../export/planning-io.js';
+import { safe } from '../export/filename.js';
 import { buildProjectWorkbook } from '../export/xlsx.js';
 import { buildOverview } from '../services/overview.js';
 import { applyPlanning, readPlanning } from '../services/planning.js';
@@ -15,7 +16,6 @@ import { applyPlanning, readPlanning } from '../services/planning.js';
 const ProjectParams = z.object({ projectId: z.string() });
 const ImportQuery = z.object({ apply: z.enum(['0', '1']).default('0') });
 const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const safe = (s: string) => s.replace(/[^A-Za-z0-9._-]/g, '_');
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export async function spreadsheetRoutes(app: FastifyInstance): Promise<void> {

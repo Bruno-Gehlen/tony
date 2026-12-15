@@ -9,6 +9,7 @@ import { createLocalBus, type Bus } from '../src/realtime/bus.js';
 import { createMemoryStorage } from '../src/storage/memory.js';
 import type { Storage } from '../src/storage/storage.js';
 import { createPgBus } from '../src/realtime/pg-bus.js';
+import type { PdfRenderer } from '../src/report/pdf.js';
 
 const TEST_DATABASE_URL =
   process.env.TEST_DATABASE_URL ?? 'postgres://tony:tony@localhost:5439/tony_test';
@@ -51,7 +52,15 @@ export const testConfig: Config = {
   trustProxy: false,
 };
 
-export async function createTestContext(opts: { bus?: 'local' | 'pg' } = {}): Promise<TestContext> {
+/** Renderer de PDF falso: não abre navegador. */
+export const fakePdfRenderer = (): PdfRenderer => ({
+  render: async () => Buffer.from('%PDF-fake'),
+  close: async () => {},
+});
+
+export async function createTestContext(
+  opts: { bus?: 'local' | 'pg'; pdf?: PdfRenderer } = {},
+): Promise<TestContext> {
   const { db, pool } = createDb(TEST_DATABASE_URL);
   const { rows } = await db.execute<{ t: string }>(
     sql`select quote_ident(tablename) as t from pg_tables where schemaname = 'public' and tablename <> '__drizzle_migrations'`,
@@ -73,7 +82,15 @@ export async function createTestContext(opts: { bus?: 'local' | 'pg' } = {}): Pr
   const bus = opts.bus === 'pg' ? await createPgBus(TEST_DATABASE_URL) : createLocalBus();
   const mail = createMemoryMailer();
   const storage = createMemoryStorage();
-  const app = await buildApp({ config: testConfig, db, clock: () => clock.now, bus, mailer: mail, storage });
+  const app = await buildApp({
+    config: testConfig,
+    db,
+    clock: () => clock.now,
+    bus,
+    mailer: mail,
+    storage,
+    pdf: opts.pdf ?? fakePdfRenderer(),
+  });
   await app.ready();
 
   return {

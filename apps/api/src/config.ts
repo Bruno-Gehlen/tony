@@ -21,6 +21,8 @@ export interface Config {
   nodeEnv: string;
   /** Repasse ao `trustProxy` do Fastify: false, true ou lista de IPs/CIDR do proxy. */
   trustProxy: boolean | string;
+  /** Chromium usado no relatório PDF; vazio = o do Playwright (`PLAYWRIGHT_BROWSERS_PATH`). */
+  chromiumPath?: string;
 }
 
 /**
@@ -63,6 +65,7 @@ const envSchema = z.object({
   MAIL_FROM: z.string().default('Tony <nao-responda@tony.local>'),
   NODE_ENV: z.string().default('development'),
   TRUST_PROXY: z.string().optional(),
+  CHROMIUM_PATH: z.string().optional(),
 });
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -85,5 +88,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     mailFrom: e.MAIL_FROM,
     nodeEnv: e.NODE_ENV,
     trustProxy: parseTrustProxy(e.TRUST_PROXY),
+    chromiumPath: e.CHROMIUM_PATH || undefined,
   };
 }
