@@ -51,6 +51,8 @@ docker compose -f infra/docker-compose.yml restart minio
 
 Em produção, configure o CORS do bucket para a origem pública do site e `S3_PUBLIC_ENDPOINT` para o endereço público do armazenamento.
 
+**Relatório PDF:** a API converte o relatório em PDF com um Chromium headless (`playwright-core`), aberto na primeira geração e reaproveitado; no máximo 2 gerações ao mesmo tempo, 30 s cada. Nas imagens Docker da API o Chromium já vem instalado (`/ms-playwright`). Fora do Docker o `playwright-core` usa o Chromium do Playwright instalado na máquina (`pnpm --filter @tony/web exec playwright install chromium`, o mesmo dos testes ponta a ponta) ou o executável apontado por `CHROMIUM_PATH`.
+
 ### Conferência "como em produção"
 
 ```sh
@@ -106,7 +108,7 @@ O Playwright sobe a API em :3000 (`DATABASE_URL` do `tony_e2e`, `COOKIE_SECURE=f
 
 ### Testes
 
-Os testes da API usam um Postgres real (o banco `tony_test` é criado se não existir):
+Os testes da API usam um Postgres real (o banco `tony_test` é criado se não existir). Eles incluem testes que geram PDFs de verdade e precisam do Chromium do Playwright na máquina (`pnpm --filter @tony/web exec playwright install chromium`, uma vez; o mesmo dos testes ponta a ponta):
 
 ```sh
 TEST_DATABASE_URL=postgres://tony:tony@localhost:5439/tony_test pnpm test

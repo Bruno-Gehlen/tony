@@ -33,12 +33,16 @@ export async function loadProjectSnapshots(db: DbOrTx, projectId: string): Promi
     .orderBy(asc(progressSnapshots.date));
 }
 
-/** Pontos da curva S: grade de 7 em 7 dias (mais hoje); previsto pelo cálculo, realizado pelos snapshots. */
+/**
+ * Pontos da curva S: grade de 7 em 7 dias (mais hoje e as datas extras pedidas);
+ * previsto pelo cálculo, realizado pelos snapshots.
+ */
 export function curvePoints(
   input: ProjectCalcInput,
   summary: ProjectSummary,
   snapshots: ProjectSnapshot[],
   contractDate: IsoDate,
+  extraDates: IsoDate[] = [],
 ): CurveResponse['points'] {
   const { items, today } = input;
   const stages = items.flatMap((i) => i.stages);
@@ -49,10 +53,8 @@ export function curvePoints(
   const step = CURVE_STEP_DAYS * Math.max(1, Math.ceil(span / (CURVE_STEP_DAYS * (MAX_CURVE_POINTS - 1))));
   const dates: IsoDate[] = [];
   for (let d = start; end !== null && d <= end && dates.length < MAX_CURVE_POINTS; d = addDays(d, step)) dates.push(d);
-  if (!dates.includes(today)) {
-    dates.push(today);
-    dates.sort();
-  }
+  for (const d of [today, ...extraDates]) if (!dates.includes(d)) dates.push(d);
+  dates.sort();
 
   return dates.map((date) => {
     const planned = weightedAverage(items.map((it) => ({ value: plannedPercentAt(it.stages, date), weight: it.weight })));

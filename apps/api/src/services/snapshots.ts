@@ -1,5 +1,5 @@
 import { summarizeProject, type IsoDate } from '@tony/shared';
-import { sql } from 'drizzle-orm';
+import { and, desc, eq, lte, min, sql } from 'drizzle-orm';
 import { progressSnapshots } from '../db/schema.js';
 import { loadProjectCalc, type DbOrTx } from './project-data.js';
 
@@ -28,4 +28,31 @@ export async function upsertTodaySnapshots(tx: DbOrTx, projectId: string, today:
       target: [progressSnapshots.projectId, progressSnapshots.date, progressSnapshots.scope, progressSnapshots.scopeId],
       set: { actual: sql`excluded.actual`, planned: sql`excluded.planned`, source: sql`excluded.source` },
     });
+}
+
+/** Para cada escopo, o snapshot mais recente com data <= `date` (qualquer origem). Chave = scopeId. */
+export async function snapshotsAt(
+  db: DbOrTx,
+  projectId: string,
+  date: IsoDate,
+): Promise<Map<string, { actual: number | null; planned: number | null }>> {
+  const rows = await db
+    .selectDistinctOn([progressSnapshots.scopeId], {
+      scopeId: progressSnapshots.scopeId,
+      actual: progressSnapshots.actual,
+      planned: progressSnapshots.planned,
+    })
+    .from(progressSnapshots)
+    .where(and(eq(progressSnapshots.projectId, projectId), lte(progressSnapshots.date, date)))
+    .orderBy(progressSnapshots.scopeId, desc(progressSnapshots.date));
+  return new Map(rows.map((r) => [r.scopeId, { actual: r.actual, planned: r.planned }]));
+}
+
+/** Data do snapshot mais antigo do projeto (qualquer escopo e origem), ou null. */
+export async function firstSnapshotDate(db: DbOrTx, projectId: string): Promise<IsoDate | null> {
+  const [row] = await db
+    .select({ d: min(progressSnapshots.date) })
+    .from(progressSnapshots)
+    .where(eq(progressSnapshots.projectId, projectId));
+  return row?.d ?? null;
 }

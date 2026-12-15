@@ -1,5 +1,6 @@
 import { formatBR, todayInSaoPaulo, type OverviewResponse } from '@tony/shared';
 import { fmtRelative } from '../../lib/format';
+import { ReportButton } from '../../report/ReportButton';
 import styles from '../client.module.css';
 
 /** Topo do modo Dados: cliente · código, nome, situação do dia e a planilha. */
@@ -19,6 +20,7 @@ export function DataHeader({ project }: { project: OverviewResponse['project'] }
         <a className={styles.actionLink} href={`/api/projects/${project.id}/export.xlsx`} download>
           Planilha
         </a>
+        <ReportButton projectId={project.id} />
       </div>
     </header>
   );

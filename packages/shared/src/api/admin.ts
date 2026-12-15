@@ -75,7 +75,13 @@ export const ProjectCreate = z.object({
 });
 export type ProjectCreate = z.infer<typeof ProjectCreate>;
 
-export const ProjectUpdate = ProjectCreate.partial().extend({ showDemoModel: z.boolean().optional() });
+const SignerField = z.string().trim().max(120, 'Use no máximo 120 caracteres.').optional();
+export const ProjectUpdate = ProjectCreate.partial().extend({
+  showDemoModel: z.boolean().optional(),
+  signerName: SignerField,
+  signerRole: SignerField,
+  signerRegistry: SignerField,
+});
 export type ProjectUpdate = z.infer<typeof ProjectUpdate>;
 
 export const ProjectOut = z.object({
@@ -88,6 +94,9 @@ export const ProjectOut = z.object({
   contractDelivery: z.string(),
   status: ProjectStatusSchema,
   showDemoModel: z.boolean(),
+  signerName: z.string().nullable(),
+  signerRole: z.string().nullable(),
+  signerRegistry: z.string().nullable(),
 });
 export type ProjectOut = z.infer<typeof ProjectOut>;
 

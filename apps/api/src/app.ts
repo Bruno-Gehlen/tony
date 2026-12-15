@@ -13,6 +13,7 @@ import { historyRoutes } from './routes/history.js';
 import { fileRoutes } from './routes/files.js';
 import { readingRoutes } from './routes/reading.js';
 import { spreadsheetRoutes } from './routes/spreadsheet.js';
+import { reportRoutes } from './routes/report.js';
 import { baselineRoutes } from './routes/baseline.js';
 import { streamRoutes } from './realtime/stream.js';
 import type { Config } from './config.js';
@@ -20,6 +21,7 @@ import type { Db } from './db/client.js';
 import { httpError, registerErrorHandling } from './errors.js';
 import { createMemoryMailer, type Mailer } from './mail/mailer.js';
 import { createLocalBus, type Bus } from './realtime/bus.js';
+import { createChromiumRenderer, type PdfRenderer } from './report/pdf.js';
 import { createMemoryStorage } from './storage/memory.js';
 import type { Storage } from './storage/storage.js';
 
@@ -30,6 +32,7 @@ export interface AppDeps {
   bus?: Bus;
   mailer?: Mailer;
   storage?: Storage;
+  pdf?: PdfRenderer;
 }
 
 export interface ResolvedDeps extends AppDeps {
@@ -37,6 +40,7 @@ export interface ResolvedDeps extends AppDeps {
   bus: Bus;
   mailer: Mailer;
   storage: Storage;
+  pdf: PdfRenderer;
 }
 
 declare module 'fastify' {
@@ -69,6 +73,11 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     bus: deps.bus ?? createLocalBus(),
     mailer: deps.mailer ?? createMemoryMailer(),
     storage: deps.storage ?? createMemoryStorage(),
+    pdf: deps.pdf ?? createChromiumRenderer({ executablePath: deps.config.chromiumPath }),
+  });
+  // O Chromium (se chegou a abrir) fecha junto com a API.
+  app.addHook('onClose', async () => {
+    await app.deps.pdf.close();
   });
 
   await app.register(rateLimit, {
@@ -87,6 +96,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(readingRoutes);
   await app.register(fileRoutes);
   await app.register(spreadsheetRoutes);
+  await app.register(reportRoutes);
   await app.register(baselineRoutes);
   await app.register(streamRoutes);
 

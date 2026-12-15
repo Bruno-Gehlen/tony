@@ -22,7 +22,7 @@ export interface ApiInit {
   signal?: AbortSignal;
 }
 
-const NETWORK_MESSAGE = 'Sem conexão. Verifique a internet e tente de novo.';
+export const NETWORK_MESSAGE = 'Sem conexão. Verifique a internet e tente de novo.';
 
 let onUnauthorized: (() => void) | null = null;
 

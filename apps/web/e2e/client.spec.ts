@@ -144,6 +144,22 @@ test('celular abre no modo Dados com os indicadores', async ({ browser }) => {
   await context.close();
 });
 
+test('modo Dados: gerar o Relatório PDF baixa um arquivo PDF', async ({ browser }) => {
+  const { context, page } = await clientSession(browser, { viewport: { width: 390, height: 844 } });
+  await page.getByRole('button', { name: 'Relatório PDF' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Relatório PDF' });
+  await expect(dialog.getByRole('radio', { name: 'Mês' })).toBeChecked();
+  const download = page.waitForEvent('download', { timeout: 60_000 });
+  await dialog.getByRole('button', { name: 'Gerar PDF' }).click();
+  const file = await download;
+  expect(file.suggestedFilename()).toMatch(/^UTM-.+-relatorio-\d{4}-\d{2}\.pdf$/);
+  const { readFile } = await import('node:fs/promises');
+  const bytes = await readFile((await file.path())!);
+  expect(bytes.subarray(0, 5).toString('latin1')).toBe('%PDF-');
+  await expect(dialog).toBeHidden();
+  await context.close();
+});
+
 test('cliente navega para Fotos e Documentos e volta ao Acompanhamento no mesmo modo', async ({ browser }) => {
   const { context, page } = await clientSession(browser);
   await page.getByRole('button', { name: 'Dados' }).click();

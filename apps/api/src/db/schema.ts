@@ -84,6 +84,9 @@ export const projects = pgTable('projects', {
   contractDelivery: date('contract_delivery', { mode: 'string' }).notNull(),
   status: text('status').$type<ProjectStatus>().notNull().default('design'),
   showDemoModel: boolean('show_demo_model').notNull().default(true),
+  signerName: text('signer_name'),
+  signerRole: text('signer_role'),
+  signerRegistry: text('signer_registry'),
   createdAt: createdAt(),
 });
 
@@ -257,6 +260,7 @@ export const clientPendings = pgTable('client_pendings', {
   dueDate: date('due_date', { mode: 'string' }).notNull(),
   status: text('status', { enum: ['open', 'done'] }).notNull(),
   note: text('note').notNull().default(''),
+  resolvedAt: timestamp('resolved_at', { withTimezone: true }),
   createdAt: createdAt(),
 });
 

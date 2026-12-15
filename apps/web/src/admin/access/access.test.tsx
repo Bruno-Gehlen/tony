@@ -21,7 +21,7 @@ const users: UserOut[] = [
   { id: 'c1', orgId: A, name: 'Caio Cliente', email: 'caio@a.test', role: 'client', jobTitle: null, active: true, hasPassword: false },
 ];
 const detail: ProjectDetailResponse = {
-  project: { id: 'proj-1', code: '0427', name: 'UTM X', city: 'Cidade', state: 'SP', contractDate: '2026-06-02', contractDelivery: '2027-03-15', status: 'assembly', showDemoModel: false },
+  project: { id: 'proj-1', code: '0427', name: 'UTM X', city: 'Cidade', state: 'SP', contractDate: '2026-06-02', contractDelivery: '2027-03-15', status: 'assembly', showDemoModel: false, signerName: null, signerRole: null, signerRegistry: null },
   zones: [],
   leaders: [],
   accessOrgs: [{ id: A, name: 'Prefeitura A' }],
