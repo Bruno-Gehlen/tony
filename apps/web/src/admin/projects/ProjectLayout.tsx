@@ -27,6 +27,7 @@ import { MilestonesTab } from '../milestones/MilestonesTab';
 import { PendingsTab } from '../pendings/PendingsTab';
 import { PlanningTab } from '../planning/PlanningTab';
 import { PHASE_2_TEXT, Placeholder } from '../Placeholder';
+import { ReportButton } from '../../report/ReportButton';
 import { ProjectForm } from './ProjectForm';
 import styles from '../admin.module.css';
 
@@ -144,6 +145,7 @@ export function ProjectLayout() {
             Editar dados
           </Button>
         )}
+        <ReportButton projectId={projectId} />
         <a className={styles.linkButton} href={`/p/${project.code}`} target="_blank" rel="noopener noreferrer">
           Ver tela do cliente ↗
         </a>

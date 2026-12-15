@@ -15,6 +15,7 @@ export const qk = {
   /** Lista de fotos com filtros: fica sob o prefixo de `qk.photos(id)`, que o tempo real invalida. */
   photoList: <F extends object>(id: string, filters: F) => ['project', id, 'photos', 'list', filters] as const,
   documents: (id: string) => ['project', id, 'documents'] as const,
+  reportPeriods: (id: string) => ['project', id, 'report-periods'] as const,
   orgs: ['orgs'] as const,
   users: ['users'] as const,
   stageTemplates: ['stage-templates'] as const,
