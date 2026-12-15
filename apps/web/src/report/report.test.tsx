@@ -71,6 +71,20 @@ describe('Relatório PDF', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('só libera o blob depois de um tempo, não logo após o clique', async () => {
+    const timeout = vi.spyOn(window, 'setTimeout');
+    const user = await open();
+    await screen.findByRole('option', { name: 'novembro de 2026' });
+    await user.click(screen.getByRole('button', { name: 'Gerar PDF' }));
+    await waitFor(() => expect(clicked).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(URL.revokeObjectURL).not.toHaveBeenCalled();
+    const call = timeout.mock.calls.find(([, ms]) => ms === 30_000);
+    expect(call).toBeDefined();
+    (call![0] as () => void)();
+    expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:x');
+  });
+
   it('mostra Gerando… e desabilita enquanto espera', async () => {
     let release!: () => void;
     pdfHandler = () =>

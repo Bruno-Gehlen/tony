@@ -1,5 +1,5 @@
-import type { SessionUser } from '@tony/shared';
-import { and, eq } from 'drizzle-orm';
+import { summarizeProject, type SessionUser } from '@tony/shared';
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   clientPendings,
@@ -14,6 +14,7 @@ import {
 } from '../src/db/schema.js';
 import { buildReportData } from '../src/report/data.js';
 import { seedDemoProject } from '../src/seed/demo.js';
+import { loadProjectCalc } from '../src/services/project-data.js';
 import { upsertTodaySnapshots } from '../src/services/snapshots.js';
 import { seedWorld, type World } from './factories.js';
 import { createTestContext, loginAs, type TestContext } from './helpers.js';
@@ -111,17 +112,73 @@ describe('dados do relatório', () => {
     expect(ct.advance).toBeGreaterThan(0);
   });
 
-  it('sem snapshot vira traço', async () => {
+  it('sem snapshot: realizado vira traço; planejado sai do plano', async () => {
     const data = await report('2026-11');
     expect(data.overall.end).toBeNull();
     expect(data.overall.advance).toBeNull();
+    expect(data.overall.planned).toEqual(expect.any(Number));
     expect(data.items.length).toBeGreaterThan(0);
     for (const i of data.items) {
       expect(i.end).toBeNull();
-      expect(i.planned).toBeNull();
+      expect(i.planned).toEqual(expect.any(Number));
       expect(i.advance).toBeNull();
     }
     for (const z of data.zones) expect(z.end).toBeNull();
+  });
+
+  it('mês fechado: planejado pelo plano atual no fim do período, igual à curva (replanejado depois)', async () => {
+    await upsertTodaySnapshots(t.db, demo.projectId, '2026-11-30');
+    const nov = await projectSnapshot('2026-11-30');
+    // replanejamento depois do período: todas as etapas empurradas para 2027
+    await t.db
+      .update(itemStages)
+      .set({ plannedStart: '2027-01-04', plannedEnd: '2027-03-01' })
+      .where(inArray(itemStages.itemId, Object.values(demo.itemIds)));
+
+    const data = await report('2026-11');
+    expect(data.overall.end).toBe(nov.actual);
+    const point = data.curve.find((p) => p.date === '2026-11-30');
+    expect(point).toBeDefined();
+    expect(data.curve.at(-1)!.date).toBe('2026-11-30');
+    expect(data.overall.planned).toBe(point!.planned);
+    expect(data.overall.planned).toBe(0);
+    expect(nov.planned).not.toBe(0);
+    const { input } = await loadProjectCalc(t.db, demo.projectId, '2026-12-13');
+    const atEnd = summarizeProject({ ...input, today: '2026-11-30' });
+    for (const i of data.items) expect(i.planned, i.tag).toBe(atEnd.items.find((x) => x.id === i.id)!.plannedPercent);
+    for (const z of data.zones) expect(z.planned).toBe(atEnd.zones.find((x) => x.id === z.id)!.plannedPercent);
+  });
+
+  it('mês só com histórico manual (sem planejado no snapshot): planejado ainda é número', async () => {
+    await t.db.insert(progressSnapshots).values({
+      projectId: demo.projectId, date: '2026-11-30', scope: 'project', scopeId: demo.projectId, actual: 35, planned: null, source: 'manual',
+    });
+    const data = await report('2026-11');
+    expect(data.overall.end).toBe(35);
+    expect(data.overall.planned).toEqual(expect.any(Number));
+    expect(data.overall.planned).toBe(data.curve.find((p) => p.date === '2026-11-30')!.planned);
+  });
+
+  it('mês fechado deixa de fora zonas e itens criados depois do fim (dia de Brasília)', async () => {
+    const [zona] = await t.db.select().from(zones).where(eq(zones.projectId, demo.projectId)).limit(1);
+    const doZona = (await t.db.select().from(items).where(eq(items.zoneId, zona!.id))).map((i) => i.id);
+    expect(doZona.length).toBeGreaterThan(0);
+    await t.db.update(zones).set({ createdAt: new Date('2026-12-05T12:00:00Z') }).where(eq(zones.id, zona!.id));
+    await t.db.update(items).set({ createdAt: new Date('2026-12-05T12:00:00Z') }).where(inArray(items.id, doZona));
+    // 30/11 às 23:00 em Brasília: ainda é de novembro
+    const limite = Object.values(demo.itemIds).find((id) => !doZona.includes(id))!;
+    await t.db.update(items).set({ createdAt: new Date('2026-12-01T02:00:00Z') }).where(eq(items.id, limite));
+    await upsertTodaySnapshots(t.db, demo.projectId, '2026-11-30');
+
+    const nov = await report('2026-11');
+    expect(nov.zones.map((z) => z.id)).not.toContain(zona!.id);
+    for (const id of doZona) expect(nov.items.map((i) => i.id)).not.toContain(id);
+    expect(nov.items.map((i) => i.id)).toContain(limite);
+    const dec = await report('2026-12');
+    expect(dec.zones.map((z) => z.id)).toContain(zona!.id);
+    for (const id of doZona) expect(dec.items.map((i) => i.id)).toContain(id);
+    const all = await report('inicio');
+    for (const id of doZona) expect(all.items.map((i) => i.id)).toContain(id);
   });
 
   it('item criado no mês começa em zero; item antigo sem snapshot no começo fica sem avanço', async () => {

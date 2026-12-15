@@ -75,14 +75,16 @@ export async function buildReportData(
 
   const { input, rows } = await loadProjectCalc(db, projectId, today);
   const summary = summarizeProject(input);
+  // Planejado no fim do período: a mesma conta da curva (plano atual na data do fim), nunca o do snapshot.
+  const plannedSummary = period.closed ? summarizeProject({ ...input, today: end }) : summary;
 
-  // Fim: snapshot do último dia se o mês fechou; senão o cálculo ao vivo de hoje.
+  // Realizado no fim: snapshot do último dia se o mês fechou; senão o cálculo ao vivo de hoje.
   const endSnaps = period.closed ? await snapshotsAt(db, projectId, end) : null;
   // Começo: snapshot da véspera do período (mês) ou zero ("desde o início").
   const startSnaps = start === null ? null : await snapshotsAt(db, projectId, addDays(start, -1));
 
   const endOf = (scopeId: string, live: Pct): Pct =>
-    endSnaps ? (endSnaps.get(scopeId) ?? { actual: null, planned: null }) : live;
+    endSnaps ? { actual: endSnaps.get(scopeId)?.actual ?? null, planned: live.planned } : live;
   /** Sem snapshot na véspera: zero se o escopo nasceu no período; senão desconhecido. */
   const startOf = (scopeId: string, createdAt: Date): number | null => {
     if (start === null) return 0;
@@ -97,30 +99,36 @@ export async function buildReportData(
   };
 
   const schedule = fieldSchedule(input.items, rows.zones.map((z) => z.id), today);
-  const curve = curvePoints(input, summary, await loadProjectSnapshots(db, projectId), project.contractDate).filter(
+  // Com ponto no fim do período: o eixo termina nele e o planejado do resumo bate com a curva.
+  const curve = curvePoints(input, summary, await loadProjectSnapshots(db, projectId), project.contractDate, [end]).filter(
     (p) => p.date <= end,
   );
+  /** Mês fechado: zonas e itens criados depois do fim (dia de Brasília) ainda não existiam. */
+  const existedAtEnd = (createdAt: Date): boolean => !period.closed || dayOf(createdAt) <= end;
 
-  const zonesOut = rows.zones.map((z) => {
+  const zonesOut = rows.zones.filter((z) => existedAtEnd(z.createdAt)).map((z) => {
     const s = summary.zones.find((x) => x.id === z.id)!;
+    const ps = plannedSummary.zones.find((x) => x.id === z.id)!;
     return {
       id: z.id,
       code: z.code,
       name: z.name,
-      ...pct(z.id, z.createdAt, { actual: s.percent, planned: s.plannedPercent }),
+      ...pct(z.id, z.createdAt, { actual: s.percent, planned: ps.plannedPercent }),
       situationToday: schedule.find((f) => f.zoneId === z.id)?.situation ?? null,
     };
   });
 
-  const itemsOut = summary.items.map((s) => {
+  const itemsOut = summary.items.flatMap((s) => {
     const it = rows.items.find((i) => i.id === s.id)!;
+    if (!existedAtEnd(it.createdAt)) return [];
     const stages = rows.stages.filter((st) => st.itemId === s.id);
+    const ps = plannedSummary.items.find((x) => x.id === s.id)!;
     return {
       id: it.id,
       zoneId: it.zoneId,
       tag: it.tag,
       name: it.name,
-      ...pct(it.id, it.createdAt, { actual: s.percent, planned: s.plannedPercent }),
+      ...pct(it.id, it.createdAt, { actual: s.percent, planned: ps.plannedPercent }),
       stageToday: s.currentStage === null ? null : (stages[s.currentStage]?.name ?? null),
       situationToday: s.situation,
     };
@@ -222,7 +230,7 @@ export async function buildReportData(
     period,
     issuedAt,
     overall: {
-      ...pct(projectId, project.createdAt, { actual: summary.percent, planned: summary.plannedPercent }),
+      ...pct(projectId, project.createdAt, { actual: summary.percent, planned: plannedSummary.plannedPercent }),
       forecastDelivery: summary.forecastDelivery,
       deliveryDeviationDays: summary.deliveryDeviationDays,
     },

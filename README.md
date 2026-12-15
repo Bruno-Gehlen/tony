@@ -108,7 +108,7 @@ O Playwright sobe a API em :3000 (`DATABASE_URL` do `tony_e2e`, `COOKIE_SECURE=f
 
 ### Testes
 
-Os testes da API usam um Postgres real (o banco `tony_test` é criado se não existir):
+Os testes da API usam um Postgres real (o banco `tony_test` é criado se não existir). Eles incluem testes que geram PDFs de verdade e precisam do Chromium do Playwright na máquina (`pnpm --filter @tony/web exec playwright install chromium`, uma vez; o mesmo dos testes ponta a ponta):
 
 ```sh
 TEST_DATABASE_URL=postgres://tony:tony@localhost:5439/tony_test pnpm test

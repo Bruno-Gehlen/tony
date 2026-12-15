@@ -68,7 +68,8 @@ export function ReportDialog({ projectId, onClose }: { projectId: string; onClos
       document.body.appendChild(a);
       a.click();
       a.remove();
-      URL.revokeObjectURL(url);
+      // Alguns navegadores começam o download depois do clique: liberar o blob na hora pode cancelá-lo.
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
       onClose();
     } catch {
       setError(NETWORK_MESSAGE);

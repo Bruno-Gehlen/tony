@@ -88,6 +88,8 @@ function curveSvg(points: CurvePoint[], start: IsoDate | null, end: IsoDate): st
   const R = 10;
   const T = 10;
   const B = 24;
+  /** Faixa abaixo do gráfico só para a legenda, longe dos rótulos de data do eixo. */
+  const LEGEND = 16;
   const t = (d: IsoDate) => Date.parse(`${d}T00:00:00Z`);
   if (points.length === 0) return '';
   const t0 = t(points[0]!.date);
@@ -116,15 +118,15 @@ function curveSvg(points: CurvePoint[], start: IsoDate | null, end: IsoDate): st
   const label = (d: IsoDate, anchor: string) => `<text x="${x(d).toFixed(1)}" y="${H - 8}" font-size="8" text-anchor="${anchor}" fill="#5a625e">${formatBR(d)}</text>`;
   const planned = path('planned');
   const actual = path('actual');
-  return `<svg class="curve" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Curva de avanço planejado e realizado">
+  return `<svg class="curve" viewBox="0 0 ${W} ${H + LEGEND}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Curva de avanço planejado e realizado">
 <rect x="${bandX0.toFixed(1)}" y="${T}" width="${Math.max(0, bandX1 - bandX0).toFixed(1)}" height="${H - T - B}" fill="#e3f2c4"/>
 ${grid}
 ${planned ? `<path d="${planned}" fill="none" stroke="#8a918d" stroke-width="1.6" stroke-dasharray="5 3"/>` : ''}
 ${actual ? `<path d="${actual}" fill="none" stroke="${GREEN}" stroke-width="2.2"/>` : ''}
-${label(points[0]!.date, 'start')}${label(points.at(-1)!.date, 'end')}
-<line x1="${L}" x2="${L + 18}" y1="${H - 1}" y2="${H - 1}" stroke="#8a918d" stroke-width="1.6" stroke-dasharray="5 3"/><text x="${L + 22}" y="${H + 2}" font-size="8" fill="#1b1f1d">Planejado</text>
-<line x1="${L + 80}" x2="${L + 98}" y1="${H - 1}" y2="${H - 1}" stroke="${GREEN}" stroke-width="2.2"/><text x="${L + 102}" y="${H + 2}" font-size="8" fill="#1b1f1d">Realizado</text>
-</svg>`.replace(`viewBox="0 0 ${W} ${H}"`, `viewBox="0 0 ${W} ${H + 6}"`);
+${label(points[0]!.date, 'start')}${label(end, 'end')}
+<line x1="${L}" x2="${L + 18}" y1="${H + 7}" y2="${H + 7}" stroke="#8a918d" stroke-width="1.6" stroke-dasharray="5 3"/><text x="${L + 22}" y="${H + 10}" font-size="8" fill="#1b1f1d">Planejado</text>
+<line x1="${L + 80}" x2="${L + 98}" y1="${H + 7}" y2="${H + 7}" stroke="${GREEN}" stroke-width="2.2"/><text x="${L + 102}" y="${H + 10}" font-size="8" fill="#1b1f1d">Realizado</text>
+</svg>`;
 }
 
 function deliveryText(o: ReportData['overall'], contract: IsoDate): string {
@@ -218,17 +220,21 @@ ${curveSvg(data.curve, period.start, period.end)}`;
   }
   const feed = `<h2>O que foi feito no período</h2>${feedHtml}`;
 
-  const itemsSec = `<h2>Itens</h2>${table(
-    [{ t: 'Zona' }, { t: 'Item' }, { t: stageH }, { t: 'No fim do período', n: true }, { t: advH, n: true }, { t: sitH }],
-    data.items.map((i) => [
-      esc(zoneName.get(i.zoneId) ?? DASH),
-      `${esc(i.tag)} ${esc(i.name)}`,
-      i.stageToday === null ? DASH : esc(i.stageToday),
-      pct(i.end),
-      pp(i.advance),
-      sit(i.situationToday),
-    ]),
-  )}`;
+  const itemsSec = `<h2>Itens</h2>${
+    data.items.length === 0
+      ? '<p class="muted">Nenhum item cadastrado.</p>'
+      : table(
+          [{ t: 'Zona' }, { t: 'Item' }, { t: stageH }, { t: 'No fim do período', n: true }, { t: advH, n: true }, { t: sitH }],
+          data.items.map((i) => [
+            esc(zoneName.get(i.zoneId) ?? DASH),
+            `${esc(i.tag)} ${esc(i.name)}`,
+            i.stageToday === null ? DASH : esc(i.stageToday),
+            pct(i.end),
+            pp(i.advance),
+            sit(i.situationToday),
+          ]),
+        )
+  }`;
 
   const photosSec = `<h2>Fotos do período</h2>${
     data.photos.length === 0
@@ -269,5 +275,5 @@ ${sig}
 
 /** Rodapé para `page.pdf({ footerTemplate })`; o Chromium preenche os números de página. */
 export function reportFooterTemplate(data: ReportData): string {
-  return `<div style="width:100%;font-family:Inter,sans-serif;font-size:8px;color:#5a625e;text-align:center;padding:0 14mm">Projeto ${esc(data.project.code)} · ${esc(data.period.label)} · página <span class="pageNumber"></span> de <span class="totalPages"></span></div>`;
+  return `<div style="width:100%;font-family:Inter,sans-serif;font-size:9.5px;color:#5a625e;text-align:center;padding:0 14mm">Projeto ${esc(data.project.code)} · ${esc(data.period.label)} · página <span class="pageNumber"></span> de <span class="totalPages"></span></div>`;
 }

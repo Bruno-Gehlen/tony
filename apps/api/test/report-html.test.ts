@@ -147,6 +147,34 @@ describe('renderReportHtml', () => {
     expect(h).toContain('Vista leste');
   });
 
+  it('sem itens: aviso em vez de tabela vazia', () => {
+    const h = renderReportHtml(sample({ items: [] }));
+    const sec = h.slice(idx(h, '<h2>Itens</h2>'), idx(h, '<h2>Fotos do período</h2>'));
+    expect(sec).toContain('Nenhum item cadastrado.');
+    expect(sec).not.toContain('<table');
+  });
+
+  it('curva: eixo termina na data do fim do período; legenda dentro do quadro', () => {
+    const h = renderReportHtml(
+      sample({
+        curve: [
+          { date: '2026-10-01', planned: 0, actual: 0 },
+          { date: '2026-10-29', planned: 20, actual: 30 },
+          { date: '2026-11-26', planned: 45, actual: 40 },
+        ],
+      }),
+    );
+    const svg = h.slice(idx(h, '<svg class="curve"'), h.indexOf('</svg>', idx(h, '<svg class="curve"')));
+    expect(svg).toContain('>30/11/2026</text>');
+    expect(svg).not.toContain('>26/11/2026</text>');
+    expect(svg.match(/viewBox=/g)).toHaveLength(1);
+    const height = Number(/viewBox="0 0 \d+ (\d+)"/.exec(svg)![1]);
+    const legendY = Number(/<text x="[\d.]+" y="([\d.]+)"[^>]*>Planejado<\/text>/.exec(svg)![1]);
+    const axisY = Number(/<text x="[\d.]+" y="([\d.]+)"[^>]*>30\/11\/2026<\/text>/.exec(svg)![1]);
+    expect(legendY).toBeLessThanOrEqual(height);
+    expect(legendY - axisY).toBeGreaterThanOrEqual(10);
+  });
+
   it('sem URL externa', () => {
     const h = renderReportHtml(sample(), '@font-face{src:url(data:font/woff2;base64,AA)}');
     expect(h.replace(/xmlns="[^"]*"/g, '')).not.toMatch(/https?:\/\//);
@@ -157,6 +185,7 @@ describe('reportFooterTemplate', () => {
   it('rodapé com código, período e páginas', () => {
     const f = reportFooterTemplate(sample());
     expect(f).toContain('Projeto P-001 · novembro de 2026 · página <span class="pageNumber"></span> de <span class="totalPages"></span>');
+    expect(f).toContain('font-size:9.5px');
   });
 });
 
