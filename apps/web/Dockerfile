@@ -4,6 +4,7 @@ RUN corepack enable
 WORKDIR /repo
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json tsconfig.base.json ./
 COPY packages/shared packages/shared
+COPY packages/demo-model packages/demo-model
 COPY apps/web apps/web
 RUN pnpm --filter @tony/web... install --frozen-lockfile
 RUN pnpm --filter @tony/web build
