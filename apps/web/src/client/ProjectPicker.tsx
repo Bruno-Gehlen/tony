@@ -8,6 +8,7 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { EmptyState } from '../ui/EmptyState';
 import styles from './client.module.css';
+import vireoWordmark from '../assets/vireo-wordmark-white.svg';
 
 export function useClientProjects() {
   return useQuery<ProjectListResponse, ApiError>({
@@ -19,7 +20,7 @@ export function useClientProjects() {
 export function Brand() {
   return (
     <div className={styles.brand}>
-      tony <span>· Obras</span>
+      <img src={vireoWordmark} alt="Vireo" height={22} />
     </div>
   );
 }

@@ -86,7 +86,7 @@ describe('estrutura do cliente (/p/:codigo)', () => {
       ['Documentos', '/p/0427/documentos'],
     ]);
     expect(within(tabs).getByRole('link', { name: 'Acompanhamento' })).toHaveAttribute('aria-current', 'page');
-    expect(within(topBar()).getByText(/tony/)).toBeInTheDocument();
+    expect(within(topBar()).getByRole('img', { name: 'Vireo' })).toBeInTheDocument();
     expect(document.getElementById('client-mode-slot')).toBeInTheDocument();
     expect(within(topBar()).getByRole('button', { name: 'Sair' })).toBeInTheDocument();
     // O stream do projeto fica aberto enquanto a tela está montada.
