@@ -4,6 +4,7 @@ import type { Role } from '@tony/shared';
 import { useLogout, useMe } from '../auth/session';
 import { useIsMobile } from '../lib/use-media';
 import { Button } from '../ui/Button';
+import vireoWordmark from '../assets/vireo-wordmark-white.svg';
 import styles from './admin.module.css';
 
 const NAV: { to: string; label: string; roles: Role[] }[] = [
@@ -19,7 +20,7 @@ const ROLE_LABEL: Partial<Record<Role, string>> = { admin: 'Administrador', lead
 function Brand() {
   return (
     <div className={styles.brand}>
-      tony <span>· Obras</span>
+      <img src={vireoWordmark} alt="Vireo" height={22} />
     </div>
   );
 }

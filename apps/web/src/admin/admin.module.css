@@ -1,7 +1,7 @@
 .shell { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
 .sidebar { display: flex; flex-direction: column; gap: 24px; padding: 20px 14px; background: var(--bg2); border-right: 1px solid var(--line); position: sticky; top: 0; height: 100vh; }
 .brand { font-weight: 700; font-size: 18px; padding: 0 10px; }
-.brand span { color: var(--lime); }
+.brand img { display: block; height: 22px; width: auto; }
 .nav { display: flex; flex-direction: column; gap: 4px; flex: 1; }
 .navLink { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 8px; color: var(--muted); text-decoration: none; }
 .navLink:hover { background: var(--card); }
