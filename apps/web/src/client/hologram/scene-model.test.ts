@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONTEXT_TAG_PREFIX, DEMO_PLANT } from '@tony/demo-model';
+import { CONTEXT_TAG_PREFIX, DEMO_PLANT, nodeBounds } from '@tony/demo-model';
 import { DEMO_PROJECT, type OverviewResponse } from '@tony/shared';
 import { ctItem, overviewFixture } from '../../../test/fixtures';
 import {
@@ -51,7 +51,7 @@ describe('buildScene', () => {
     expect(ct.itemId).toBe('item-ct-01');
     expect(ct.zoneId).toBe('zone-z3');
     expect(ct.zoneIndex).toBe(3);
-    expect(ct.anchor.y).toBeCloseTo(ct.node.faces.flat().reduce((m, p) => Math.max(m, p.y), -Infinity) + 1.2);
+    expect(ct.anchor.y).toBeCloseTo(nodeBounds(ct.node).max.y + 1.2);
     expect(scene.zones).toHaveLength(6);
     expect(scene.zones[3]).toMatchObject({ code: 'Z3', index: 3, percent: 74 });
   });
