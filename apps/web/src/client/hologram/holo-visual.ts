@@ -1,6 +1,6 @@
 import type { VisualState } from '@tony/shared';
 
-export type PaintMode = 'holo' | 'status' | 'zona' | 'projeto';
+export type PaintMode = 'projeto' | 'status' | 'zona';
 
 export interface VisualParams {
   color: string;

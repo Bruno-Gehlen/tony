@@ -3,7 +3,6 @@ import styles from '../hud.module.css';
 
 const OPTIONS: { value: PaintMode; label: string }[] = [
   { value: 'projeto', label: 'Projeto' },
-  { value: 'holo', label: 'Holograma' },
   { value: 'status', label: 'Status' },
   { value: 'zona', label: 'Zona' },
 ];

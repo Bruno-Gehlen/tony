@@ -212,13 +212,13 @@ test('tecla D alterna para o modo Dados e o holograma para de renderizar', async
   await context.close();
 });
 
-test('celular: "Pintar por" mostra os quatro botões inteiros e o holograma vai até o fim da tela', async ({ browser }) => {
+test('celular: "Pintar por" mostra os três botões inteiros e o holograma vai até o fim da tela', async ({ browser }) => {
   const { context, page } = await clientSession(browser, { viewport: { width: 390, height: 844 } });
   await page.goto('/p/0427?modo=holo');
   const canvas = page.getByTestId('holo-canvas');
   await expect(canvas).toBeVisible();
   const group = page.getByRole('group', { name: 'Pintar por' });
-  for (const name of ['Projeto', 'Holograma', 'Status', 'Zona']) {
+  for (const name of ['Projeto', 'Status', 'Zona']) {
     const box = (await group.getByRole('button', { name }).boundingBox())!;
     expect(box.x, name).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, name).toBeLessThanOrEqual(390);

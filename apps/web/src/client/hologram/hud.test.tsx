@@ -239,17 +239,7 @@ describe('HUD do holograma', () => {
     expect(within(legend()).getByText('Cores do projeto')).toBeInTheDocument();
     expect(swatches()[0]).toEqual(['Esteiras', '#16875a']);
 
-    await userEvent.click(within(paint).getByRole('button', { name: 'Holograma' }));
-    await waitFor(() => expect(search(router)).toBe('?pintar=holo'));
-    expect(within(legend()).getByText('Situação de cada peça')).toBeInTheDocument();
-    expect(swatches()).toEqual([
-      ['Não fabricado', '#c4ec54'],
-      ['Fabricado / em transporte', '#c4ec54'],
-      ['Em montagem', '#c4ec54'],
-      ['Montado', '#c4ec54'],
-      ['Testado e pronto', '#c4ec54'],
-      ['Peça sem acompanhamento', '#68806f'],
-    ]);
+    expect(within(paint).queryByRole('button', { name: 'Holograma' })).not.toBeInTheDocument();
 
     await userEvent.click(within(paint).getByRole('button', { name: 'Status' }));
     await waitFor(() => expect(search(router)).toBe('?pintar=status'));

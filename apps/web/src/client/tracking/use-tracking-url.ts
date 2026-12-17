@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router';
 import { useIsMobile } from '../../lib/use-media';
 
 export type TrackingMode = 'holo' | 'dados';
-export type PaintMode = 'holo' | 'status' | 'zona' | 'projeto';
+export type PaintMode = 'projeto' | 'status' | 'zona';
 
 export interface TrackingUrl {
   mode: TrackingMode;
@@ -18,7 +18,7 @@ export interface TrackingUrl {
 
 /**
  * Estado do Acompanhamento na URL: `modo` (`dados`; ausente = holograma), `item`, `zona` e
- * `pintar` (`holo`, `status`, `zona`; ausente = cores do projeto). Seleção usa `replace`; troca de modo, `push`.
+ * `pintar` (`status`, `zona`; ausente = cores do projeto). Seleção usa `replace`; troca de modo, `push`.
  *
  * No celular, sem `modo` na URL o padrão é Dados; ao escolher o Holograma ali, a URL leva
  * `modo=holo` para que recarregar e voltar mostrem o mesmo modo.
@@ -34,7 +34,7 @@ export function useTrackingUrl(): TrackingUrl {
   const itemTag = params.get('item') || null;
   const zoneCode = params.get('zona') || null;
   const pintar = params.get('pintar');
-  const paint: PaintMode = pintar === 'holo' || pintar === 'status' || pintar === 'zona' ? pintar : 'projeto';
+  const paint: PaintMode = pintar === 'status' || pintar === 'zona' ? pintar : 'projeto';
 
   const update = useCallback(
     (edit: (p: URLSearchParams) => void, nextMode?: TrackingMode) => {
