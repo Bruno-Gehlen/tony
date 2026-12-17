@@ -34,6 +34,25 @@ export function box(x0: number, y0: number, z0: number, x1: number, y1: number, 
   ]);
 }
 
+/** Caixa sem tampa (tambor, caçamba, baia): 5 faces. */
+export function openBox(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): Face[] {
+  return box(x0, y0, z0, x1, y1, z1).filter((_, i) => i !== 1);
+}
+
+/** Quadrilátero vertical de (x0, z0) a (x1, z1), do y0 ao y1 (parede, chapa). */
+export function wall(x0: number, z0: number, x1: number, z1: number, y0: number, y1: number): Face {
+  return [v(x0, y0, z0), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z0)];
+}
+
+/** Círculo (polígono de `n` lados) no plano dos vetores unitários `u` e `w`, como segmentos. */
+export function ringLines(c: Vec3, u: Vec3, w: Vec3, r: number, n: number): Segment[] {
+  const pts = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2;
+    return add(c, add(mul(u, Math.cos(a) * r), mul(w, Math.sin(a) * r)));
+  });
+  return pts.map((p, i): Segment => [p, pts[(i + 1) % n]!]);
+}
+
 export function frustum(
   bx0: number, bz0: number, bx1: number, bz1: number,
   tx0: number, tz0: number, tx1: number, tz1: number,
