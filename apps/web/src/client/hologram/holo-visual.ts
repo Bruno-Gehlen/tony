@@ -25,8 +25,8 @@ export const STATUS_COLOR: Record<VisualState, string> = {
 };
 
 /** Opacidade das cores do projeto (peças com item e peças de ambientação). */
-export const PROJECT_OPACITY = 0.4;
-const PROJECT_CONTEXT_OPACITY = 0.3;
+export const PROJECT_OPACITY = 0.55;
+const PROJECT_CONTEXT_OPACITY = 0.42;
 /** Arestas no modo "Projeto": a cor da peça puxada para este tom claro, legível sobre o fundo escuro. */
 export const PROJECT_EDGE = '#e6ede8';
 

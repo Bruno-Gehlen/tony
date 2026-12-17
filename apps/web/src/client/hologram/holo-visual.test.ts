@@ -25,13 +25,13 @@ describe('visualParams', () => {
     expect(h.edge).toBe(1);
     expect(visualParams('tested', 'holo', 0, { hovered: true, dimmed: false }).fill).toBe(0.9);
   });
-  it('projeto: cores do projeto a 40% (ambientação 30%), sem tracejado, pulso nem brilho, em qualquer etapa', () => {
+  it('projeto: cores do projeto a 55% (ambientação 42%), sem tracejado, pulso nem brilho, em qualquer etapa', () => {
     for (const v of ['outline', 'assembling', 'tested'] as const) {
-      expect(visualParams(v, 'projeto', 0, calm)).toMatchObject({ fill: 0.4, dashed: false, pulse: false, glow: false, project: true });
+      expect(visualParams(v, 'projeto', 0, calm)).toMatchObject({ fill: 0.55, dashed: false, pulse: false, glow: false, project: true });
     }
-    expect(visualParams('context', 'projeto', 0, calm)).toMatchObject({ fill: 0.3, project: true });
-    expect(visualParams('assembled', 'projeto', 0, { hovered: true, dimmed: false }).fill).toBeCloseTo(0.55);
-    expect(visualParams('assembled', 'projeto', 0, { hovered: false, dimmed: true }).fill).toBeCloseTo(0.1);
+    expect(visualParams('context', 'projeto', 0, calm)).toMatchObject({ fill: 0.42, project: true });
+    expect(visualParams('assembled', 'projeto', 0, { hovered: true, dimmed: false }).fill).toBeCloseTo(0.7);
+    expect(visualParams('assembled', 'projeto', 0, { hovered: false, dimmed: true }).fill).toBeCloseTo(0.1375);
   });
   it('dimmed reduz fill e edge a 25%', () => {
     const d = visualParams('assembled', 'holo', 0, { hovered: false, dimmed: true });

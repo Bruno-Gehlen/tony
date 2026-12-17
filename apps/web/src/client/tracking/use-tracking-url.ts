@@ -18,7 +18,7 @@ export interface TrackingUrl {
 
 /**
  * Estado do Acompanhamento na URL: `modo` (`dados`; ausente = holograma), `item`, `zona` e
- * `pintar` (`status`, `zona`, `projeto`; ausente = holograma). Seleção usa `replace`; troca de modo, `push`.
+ * `pintar` (`holo`, `status`, `zona`; ausente = cores do projeto). Seleção usa `replace`; troca de modo, `push`.
  *
  * No celular, sem `modo` na URL o padrão é Dados; ao escolher o Holograma ali, a URL leva
  * `modo=holo` para que recarregar e voltar mostrem o mesmo modo.
@@ -34,7 +34,7 @@ export function useTrackingUrl(): TrackingUrl {
   const itemTag = params.get('item') || null;
   const zoneCode = params.get('zona') || null;
   const pintar = params.get('pintar');
-  const paint: PaintMode = pintar === 'status' || pintar === 'zona' || pintar === 'projeto' ? pintar : 'holo';
+  const paint: PaintMode = pintar === 'holo' || pintar === 'status' || pintar === 'zona' ? pintar : 'projeto';
 
   const update = useCallback(
     (edit: (p: URLSearchParams) => void, nextMode?: TrackingMode) => {
@@ -82,7 +82,7 @@ export function useTrackingUrl(): TrackingUrl {
   const setPaint = useCallback(
     (p: PaintMode) =>
       update((next) => {
-        if (p === 'holo') next.delete('pintar');
+        if (p === 'projeto') next.delete('pintar');
         else next.set('pintar', p);
       }),
     [update],

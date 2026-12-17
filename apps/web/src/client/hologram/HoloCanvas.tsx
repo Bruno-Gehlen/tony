@@ -96,9 +96,9 @@ function reducedMotion(): boolean {
 interface NodeGeometry {
   fill: BufferGeometry;
   lines: BufferGeometry;
-  /** Cor das arestas no modo "Projeto": a cor mais comum das faces, clareada. */
-  edge: Color;
 }
+
+const LINE_LIFT = new Color(PROJECT_EDGE);
 
 function projectEdge(colors: readonly string[]): Color {
   const count = new Map<string, number>();
@@ -142,18 +142,30 @@ function buildNodeGeometry(node: DemoNode): NodeGeometry {
   fill.setAttribute('color', new Float32BufferAttribute(rgb, 3));
   fill.computeVertexNormals();
 
+  // Linhas: cor própria do projeto (guarda-corpo amarelo, perna de aço) ou a cor das arestas da peça.
+  const edge = projectEdge(node.faceColors);
   const seg: number[] = [];
-  for (const [a, b] of node.lines) seg.push(a.x, a.y, a.z, b.x, b.y, b.z);
+  const segRgb: number[] = [];
+  node.lines.forEach(([a, b], i) => {
+    seg.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    const own = node.lineColors[i];
+    if (own) c.set(own).lerp(LINE_LIFT, 0.15);
+    else c.copy(edge);
+    segRgb.push(c.r, c.g, c.b, c.r, c.g, c.b);
+  });
   if (tri.length > 0) {
     const edges = new EdgesGeometry(fill, 20);
-    seg.push(...(edges.getAttribute('position') as BufferAttribute).array);
+    const arr = (edges.getAttribute('position') as BufferAttribute).array;
+    seg.push(...arr);
+    for (let i = 0; i < arr.length / 3; i++) segRgb.push(edge.r, edge.g, edge.b);
     edges.dispose();
   }
   const lines = new BufferGeometry();
   lines.setAttribute('position', new Float32BufferAttribute(seg, 3));
+  lines.setAttribute('color', new Float32BufferAttribute(segRgb, 3));
   // `lineDistance` para o tracejado de "não fabricado".
   new LineSegments(lines).computeLineDistances();
-  return { fill, lines, edge: projectEdge(node.faceColors) };
+  return { fill, lines };
 }
 
 function sphereOfPlant(nodes: SceneNode[]): { center: Vec3; radius: number; half?: Vec3 } {
@@ -257,11 +269,13 @@ const HoloNode = memo(function HoloNode({ sn, params, index, count, clock, regis
     for (const m of [mats.line, mats.dashed]) {
       // Linhas aditivas somam e viram branco onde se cruzam: no modo "Projeto" a cor tem de ficar.
       const blending = p.project ? NormalBlending : AdditiveBlending;
-      if (m.blending !== blending) {
+      if (m.blending !== blending || m.vertexColors !== p.project) {
         m.blending = blending;
+        // No modo "Projeto" cada linha usa a cor do vértice (a cor do material fica branca).
+        m.vertexColors = p.project;
         m.needsUpdate = true;
       }
-      if (p.project) m.color.copy(geo.edge);
+      if (p.project) m.color.set(0xffffff);
       else m.color.copy(color);
       m.opacity = p.edge * intro * pulse;
     }

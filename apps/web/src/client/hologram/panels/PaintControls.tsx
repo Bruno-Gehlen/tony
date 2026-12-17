@@ -2,10 +2,10 @@ import type { PaintMode } from '../../tracking/use-tracking-url';
 import styles from '../hud.module.css';
 
 const OPTIONS: { value: PaintMode; label: string }[] = [
+  { value: 'projeto', label: 'Projeto' },
   { value: 'holo', label: 'Holograma' },
   { value: 'status', label: 'Status' },
   { value: 'zona', label: 'Zona' },
-  { value: 'projeto', label: 'Projeto' },
 ];
 
 interface Props {

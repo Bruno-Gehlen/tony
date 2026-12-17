@@ -8,6 +8,8 @@ export interface Geo {
   lines: Segment[];
   /** Cor de projeto de cada face (mesmo índice de `faces`); vazio ou ausente = cor padrão da peça. */
   colors?: string[];
+  /** Cor de projeto de cada linha (mesmo índice de `lines`); vazio ou ausente = cor das arestas da peça. */
+  lineColors?: string[];
 }
 
 export const v = (x: number, y: number, z: number): Vec3 => ({ x, y, z });

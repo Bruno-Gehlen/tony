@@ -13,6 +13,8 @@ export interface DemoNode {
   lines: Segment[];
   /** Cor do projeto de cada face (mesmo índice de `faces`), para o modo "Pintar por: Projeto". */
   faceColors: string[];
+  /** Cor do projeto de cada linha (mesmo índice de `lines`); '' = cor das arestas da peça. */
+  lineColors: string[];
 }
 
 /** Cores do projeto (renderizações da fábrica). */
@@ -31,7 +33,7 @@ export const PROJECT_COLORS = {
   branco: '#e7eaea',
   verdeCacamba: '#1f7a3a',
   pilha: '#5d6163',
-  fardo: '#7f97b3',
+  fardo: '#c9cccb',
 } as const;
 const C = PROJECT_COLORS;
 
@@ -67,7 +69,20 @@ const merge = (...parts: Geo[]): Geo => ({
   faces: parts.flatMap((p) => p.faces),
   lines: parts.flatMap((p) => p.lines),
   colors: parts.flatMap((p) => p.faces.map((_, i) => p.colors?.[i] ?? '')),
+  lineColors: parts.flatMap((p) => p.lines.map((_, i) => p.lineColors?.[i] ?? '')),
 });
+/** Pinta com `color` as linhas das partes que ainda não têm cor. */
+const tintLines = (color: string, ...parts: Geo[]): Geo => {
+  const g = merge(...parts);
+  return { ...g, lineColors: g.lineColors!.map((c) => c || color) };
+};
+
+/** Guarda-corpos, escadas e gaiolas: amarelos no projeto. Marcados aqui, pintados em `node`. */
+const YELLOW = new WeakSet<Segment>();
+const yellow = (segs: Segment[]): Segment[] => {
+  for (const s of segs) YELLOW.add(s);
+  return segs;
+};
 /** Pinta com `color` as faces das partes que ainda não têm cor. */
 const tint = (color: string, ...parts: Geo[]): Geo => {
   const g = merge(...parts);
@@ -101,7 +116,7 @@ function rail(x0: number, z0: number, x1: number, z1: number, y: number): Segmen
     const z = z0 + (z1 - z0) * t;
     out.push([v(x, y, z), v(x, y + RAIL, z)]);
   }
-  return out;
+  return yellow(out);
 }
 
 /** Guarda-corpo em volta de um retângulo. */
@@ -123,12 +138,12 @@ function stair(xTop: number, xBot: number, z0: number, z1: number, yTop: number,
     const y = yTop + (yBot - yTop) * t;
     L.push([v(x, y, z0), v(x, y, z1)]);
   }
-  return L;
+  return yellow(L);
 }
 
 /** Escada reta ao longo de z (mesma ideia de `stair`, girada). */
 function stairZ(zTop: number, zBot: number, x0: number, x1: number, yTop: number, yBot = 0): Segment[] {
-  return stair(zTop, zBot, x0, x1, yTop, yBot).map(([a, b]): Segment => [v(a.z, a.y, a.x), v(b.z, b.y, b.x)]);
+  return yellow(stair(zTop, zBot, x0, x1, yTop, yBot).map(([a, b]): Segment => [v(a.z, a.y, a.x), v(b.z, b.y, b.x)]));
 }
 
 /** Pilar (caixa fina) de seção `s`, do y0 ao y1. */
@@ -151,18 +166,28 @@ function duct(points: Vec3[], r: number): Geo {
 }
 
 /** Esteira de A a B com tambores de cabeça e de cauda. */
+/**
+ * Esteira de A a B como nas renderizações: lona verde por cima, longarinas de aço por baixo (com as
+ * pernas até `floor`), tambores de cabeça e de cauda e o motorredutor amarelo ao lado da cabeça.
+ */
 function belt(A: Vec3, B: Vec3, w: number, floor = 0): Geo {
-  const c = conveyor(A, B, w, 0.35, floor);
+  const lona = conveyor(A, B, w, 0.06, floor);
+  const dn = v(0, -0.06, 0);
+  const frame = conveyor(add(A, dn), add(B, dn), w + 0.16, 0.3, floor);
   const dir = norm(sub(B, A));
   const side = norm(v(-dir.z, 0, dir.x));
   const drum = (P: Vec3) =>
     cylinder(add(P, mul(side, -w / 2 - 0.08)), add(P, mul(side, w / 2 + 0.08)), 0.2, 8).faces;
   const drums = [...drum(sub(A, v(0, 0.18, 0))), ...drum(sub(B, v(0, 0.18, 0)))];
-  return {
-    faces: [...c.faces, ...drums],
-    lines: c.lines,
-    colors: [...c.faces.map(() => C.lona), ...drums.map(() => C.escuro)],
-  };
+  const m = add(add(B, mul(dir, -0.35)), add(mul(side, w / 2 + 0.38), v(0, -0.3, 0)));
+  const motor = box(m.x - 0.28, m.y - 0.25, m.z - 0.28, m.x + 0.28, m.y + 0.25, m.z + 0.28);
+  return merge(
+    { faces: lona.faces, lines: [], colors: lona.faces.map(() => C.lona) },
+    // Só as chapas laterais (sem tampo nem fundo): vista de cima, a lona verde não se mistura com o aço.
+    tintLines(C.aco, tint(C.aco, { faces: frame.faces.slice(2), lines: frame.lines })),
+    tint(C.escuro, solid(drums)),
+    tint(C.amarelo, solid(motor)),
+  );
 }
 
 /** Chapas laterais (saias) acima da lona, dos dois lados de uma esteira de A a B. */
@@ -274,6 +299,8 @@ function rasgaSacos(): Geo {
           frustum(54.4, z - 1.2, 57.2, z + 1.2, 54.9, z - 0.8, 56.7, z + 0.8, 6.0, 6.6),
         ),
         tint(C.amarelo, solid(box(55.1, 6.6, z + 0.2, 56.5, 7.3, z + 1.0), cylinder(v(55.8, 6.95, z - 0.9), v(55.8, 6.95, z + 0.2), 0.22, 8).faces)),
+        // Faixa azul da carcaça, como nas renderizações.
+        tint(C.azul, solid(box(54.15, 5.0, z - 1.35, 57.45, 5.35, z + 1.35))),
         wire(loop(54.2, z - 1.3, 57.4, z + 1.3, 4.8), [
           [v(54.6, 4.2, z - 1.3), v(56.0, 4.2, z - 1.3)], [v(56.0, 4.2, z - 1.3), v(56.0, 5.4, z - 1.3)],
           [v(56.0, 5.4, z - 1.3), v(54.6, 5.4, z - 1.3)], [v(54.6, 5.4, z - 1.3), v(54.6, 4.2, z - 1.3)],
@@ -299,7 +326,15 @@ function trommels(): Geo {
       const c = add(add(A, mul(dir, s)), v(0, -1.0, 0));
       for (const side of [-1.11, 1.11]) windows.push(...ringLines(add(c, v(0, 0, side)), dir, up, 0.4, 10));
     }
+    // Painéis azuis (janelas de inspeção) no topo da carcaça, na entrada da peneira.
+    const panels: Face[] = [1.3, 3.0, 4.7].map((s) => {
+      const c = add(add(A, mul(dir, s)), v(0, 0.04, 0));
+      const d = mul(dir, 0.7);
+      const zz = v(0, 0, 0.8);
+      return [sub(sub(c, d), zz), sub(add(c, d), zz), add(add(c, d), zz), add(sub(c, d), zz)];
+    });
     parts.push(
+      tint(C.azul, solid(panels)),
       { faces: [...shell.faces, ...drum.faces], lines: [...shell.lines, ...windows] },
       tint(C.amarelo, solid(box(66.4, 8.1, z - 1.6, 67.8, 8.9, z - 1.1))),
     );
@@ -418,7 +453,7 @@ function prensas(): Geo {
           ...box(x - 0.85, 0, z + 6.0, x + 0.85, 1.7, z + 6.8),
         ],
         lines: [
-          ...cage,
+          ...yellow(cage),
           ...loop(x - 0.7, z + 2.4, x + 0.7, z + 6.0, 0.7),
           [v(x - 0.7, 0, z + 4.2), v(x - 0.7, 1.4, z + 4.2)], [v(x + 0.7, 0, z + 4.2), v(x + 0.7, 1.4, z + 4.2)],
         ] as Segment[],
@@ -593,7 +628,7 @@ function catadores(): Geo {
 function fardos(): Geo {
   const faces: Face[] = [];
   for (const x of BALERS) {
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const z = BALER_Z + 7.0 + i * 1.05;
       faces.push(...box(x - 0.5, 0, z, x + 0.5, 0.95, z + 0.95));
     }
@@ -619,12 +654,15 @@ const shift = (g: Geo, dx: number): Geo => ({
 
 /** Monta o nó: desloca os equipamentos para dentro do galpão (o galpão em si não) e espelha em z. */
 function node(tag: string, name: string, zoneCode: string, color: string, geo: Geo, lowPick = false): DemoNode {
+  // As marcas de `yellow` valem pela identidade do segmento: lidas antes de `shift` criar segmentos novos.
+  const lineColors = geo.lines.map((s, i) => (YELLOW.has(s) ? C.amarelo : (geo.lineColors?.[i] ?? '')));
   const g = tag === 'CIV-01' ? geo : shift(geo, PLANT_DX);
   return {
     tag, name, zoneCode, lowPick,
     faces: g.faces.map((f) => f.map(mirror).reverse()),
     lines: g.lines.map(([a, b]): Segment => [mirror(a), mirror(b)]),
     faceColors: g.faces.map((_, i) => g.colors?.[i] || color),
+    lineColors,
   };
 }
 

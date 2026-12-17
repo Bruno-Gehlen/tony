@@ -201,6 +201,7 @@ function Harness() {
       <button type="button" onClick={() => t.selectItem('CT-02', { mode: 'dados' })}>item nos dados</button>
       <button type="button" onClick={() => t.setPaint('status')}>status</button>
       <button type="button" onClick={() => t.setPaint('holo')}>holo</button>
+      <button type="button" onClick={() => t.setPaint('projeto')}>projeto</button>
     </div>
   );
 }
@@ -229,11 +230,14 @@ describe('useTrackingUrl', () => {
     await userEvent.click(screen.getByRole('button', { name: 'status' }));
     expect(state()).toEqual(['holo', null, null, 'status']);
     await userEvent.click(screen.getByRole('button', { name: 'holo' }));
+    expect(router.state.location.search).toBe('?pintar=holo');
+    // Cores do projeto são o padrão: sem `pintar` na URL.
+    await userEvent.click(screen.getByRole('button', { name: 'projeto' }));
     expect(router.state.location.search).toBe('');
 
     // Selecionar e trocar de modo juntos: a troca de modo entra no histórico.
     await userEvent.click(screen.getByRole('button', { name: 'item nos dados' }));
-    expect(state()).toEqual(['dados', 'CT-02', null, 'holo']);
+    expect(state()).toEqual(['dados', 'CT-02', null, 'projeto']);
     expect(router.state.historyAction).toBe('PUSH');
   });
 });
