@@ -11,7 +11,29 @@ export interface DemoNode {
   lowPick: boolean;
   faces: Face[];
   lines: Segment[];
+  /** Cor do projeto de cada face (mesmo índice de `faces`), para o modo "Pintar por: Projeto". */
+  faceColors: string[];
 }
+
+/** Cores do projeto (renderizações da fábrica). */
+export const PROJECT_COLORS = {
+  piso: '#d4d6d2',
+  concreto: '#a9aaa4',
+  aco: '#8e979c',
+  escuro: '#4b5054',
+  plataforma: '#a6abae',
+  bege: '#cdb184',
+  lona: '#16875a',
+  azul: '#2f45a6',
+  laranja: '#e39a1e',
+  amarelo: '#efcd27',
+  vermelho: '#c3362b',
+  branco: '#e7eaea',
+  verdeCacamba: '#1f7a3a',
+  pilha: '#5d6163',
+  fardo: '#7f97b3',
+} as const;
+const C = PROJECT_COLORS;
 
 /**
  * Usina de demonstração, reconstruída a partir das imagens do projeto de uma UTM real da fábrica:
@@ -44,7 +66,13 @@ const RAIL = 1.1;
 const merge = (...parts: Geo[]): Geo => ({
   faces: parts.flatMap((p) => p.faces),
   lines: parts.flatMap((p) => p.lines),
+  colors: parts.flatMap((p) => p.faces.map((_, i) => p.colors?.[i] ?? '')),
 });
+/** Pinta com `color` as faces das partes que ainda não têm cor. */
+const tint = (color: string, ...parts: Geo[]): Geo => {
+  const g = merge(...parts);
+  return { ...g, colors: g.colors!.map((c) => c || color) };
+};
 const solid = (...faces: (Face | Face[])[]): Geo => ({
   faces: faces.flatMap((f) => (Array.isArray(f[0]) ? (f as Face[]) : [f as Face])),
   lines: [],
@@ -129,7 +157,12 @@ function belt(A: Vec3, B: Vec3, w: number, floor = 0): Geo {
   const side = norm(v(-dir.z, 0, dir.x));
   const drum = (P: Vec3) =>
     cylinder(add(P, mul(side, -w / 2 - 0.08)), add(P, mul(side, w / 2 + 0.08)), 0.2, 8).faces;
-  return { faces: [...c.faces, ...drum(sub(A, v(0, 0.18, 0))), ...drum(sub(B, v(0, 0.18, 0)))], lines: c.lines };
+  const drums = [...drum(sub(A, v(0, 0.18, 0))), ...drum(sub(B, v(0, 0.18, 0)))];
+  return {
+    faces: [...c.faces, ...drums],
+    lines: c.lines,
+    colors: [...c.faces.map(() => C.lona), ...drums.map(() => C.escuro)],
+  };
 }
 
 /** Chapas laterais (saias) acima da lona, dos dois lados de uma esteira de A a B. */
@@ -164,6 +197,7 @@ function galpao(): Geo {
     wall(X0, Z0, X0, Z1, 0, WALL),
     wall(X1, Z0, X1, Z1, 0, WALL),
   ];
+  const colors = [C.piso, C.concreto, C.concreto, C.concreto, C.concreto];
   const lines: Segment[] = [];
   const col = (x: number, z: number): Segment => [v(x, 0, z), v(x, H, z)];
   // Pilares de concreto: 18 vãos nas laterais e 6 nas pontas (só o eixo, para não
@@ -192,7 +226,7 @@ function galpao(): Geo {
     const y = H + (R - H) * f;
     lines.push([v(X0, y, Z0 + (ZM - Z0) * f), v(X1, y, Z0 + (ZM - Z0) * f)], [v(X0, y, Z1 - (Z1 - ZM) * f), v(X1, y, Z1 - (Z1 - ZM) * f)]);
   }
-  return { faces, lines };
+  return { faces, lines, colors };
 }
 
 // ---------------------------------------------------------------- Z1 · recepção
@@ -200,12 +234,12 @@ function galpao(): Geo {
 /** Muro de empurre, onde a pá carregadeira descarrega, e uma moega por linha. */
 function moegas(): Geo {
   const parts: Geo[] = [
-    solid(box(16.8, 0, 14.5, 17.2, 2.2, 35.5)),
+    tint(C.concreto, solid(box(16.8, 0, 14.5, 17.2, 2.2, 35.5))),
     wire(loop(16.8, 14.5, 17.2, 35.5, 1.1)),
   ];
   for (const z of LINES) {
     parts.push(
-      solid(frustum(18.6, z - 0.8, 22.4, z + 0.8, 17.6, z - 2.3, 23.4, z + 2.3, 0.7, 3.0)),
+      tint(C.escuro, solid(frustum(18.6, z - 0.8, 22.4, z + 0.8, 17.6, z - 2.3, 23.4, z + 2.3, 0.7, 3.0))),
       wire(
         [[v(18.8, 0, z - 0.7), v(18.8, 0.7, z - 0.7)], [v(22.2, 0, z - 0.7), v(22.2, 0.7, z - 0.7)]],
         [[v(18.8, 0, z + 0.7), v(18.8, 0.7, z + 0.7)], [v(22.2, 0, z + 0.7), v(22.2, 0.7, z + 0.7)]],
@@ -223,7 +257,7 @@ function esteirasAlimentacao(): Geo {
       const A = v(21.0, 1.5, z);
       const B = v(32.8, 4.6, z);
       const c = conveyor(A, B, 1.6, 0.6);
-      return { faces: [...c.faces, ...skirts(A, B, 1.6, 0.6)], lines: c.lines };
+      return tint(C.azul, { faces: [...c.faces, ...skirts(A, B, 1.6, 0.6)], lines: c.lines });
     }),
   );
 }
@@ -238,9 +272,8 @@ function rasgaSacos(): Geo {
         solid(
           box(54.2, P1.deck, z - 1.3, 57.4, 6.0, z + 1.3),
           frustum(54.4, z - 1.2, 57.2, z + 1.2, 54.9, z - 0.8, 56.7, z + 0.8, 6.0, 6.6),
-          box(55.1, 6.6, z + 0.2, 56.5, 7.3, z + 1.0),
-          cylinder(v(55.8, 6.95, z - 0.9), v(55.8, 6.95, z + 0.2), 0.22, 8).faces,
         ),
+        tint(C.amarelo, solid(box(55.1, 6.6, z + 0.2, 56.5, 7.3, z + 1.0), cylinder(v(55.8, 6.95, z - 0.9), v(55.8, 6.95, z + 0.2), 0.22, 8).faces)),
         wire(loop(54.2, z - 1.3, 57.4, z + 1.3, 4.8), [
           [v(54.6, 4.2, z - 1.3), v(56.0, 4.2, z - 1.3)], [v(56.0, 4.2, z - 1.3), v(56.0, 5.4, z - 1.3)],
           [v(56.0, 5.4, z - 1.3), v(54.6, 5.4, z - 1.3)], [v(54.6, 5.4, z - 1.3), v(54.6, 4.2, z - 1.3)],
@@ -268,7 +301,7 @@ function trommels(): Geo {
     }
     parts.push(
       { faces: [...shell.faces, ...drum.faces], lines: [...shell.lines, ...windows] },
-      solid(box(66.4, 8.1, z - 1.6, 67.8, 8.9, z - 1.1)),
+      tint(C.amarelo, solid(box(66.4, 8.1, z - 1.6, 67.8, 8.9, z - 1.1))),
     );
   }
   return merge(...parts);
@@ -279,25 +312,31 @@ function trommels(): Geo {
 /** Plataforma de catação primária: piso, pilares, guarda-corpo, tambores de descarte, escadas e baias embaixo. */
 function cabineTriagem(): Geo {
   const { x0, x1, z0, z1, deck } = P1;
-  const faces: Face[] = [...box(x0, deck - 0.25, z0, x1, deck, z1)];
+  const faces: Face[] = [];
+  const colors: string[] = [];
+  const put = (color: string, fs: Face[]) => {
+    faces.push(...fs);
+    colors.push(...fs.map(() => color));
+  };
+  put(C.plataforma, box(x0, deck - 0.25, z0, x1, deck, z1));
   const lines: Segment[] = [...railLoop(x0, z0, x1, z1, deck)];
   for (const x of [x0, 37, 43, 48.8, 53.4, x1]) {
-    for (const z of [z0, 21.7, 28.3, z1]) faces.push(...pillar(x, z, 0, deck - 0.25, 0.3));
+    for (const z of [z0, 21.7, 28.3, z1]) put(C.aco, pillar(x, z, 0, deck - 0.25, 0.3));
   }
   // Tambores de descarte dos dois lados de cada esteira; os catadores ficam entre eles.
   for (const z of LINES) {
     for (let i = 0; i < 8; i++) {
       const x = 34.4 + i * 2.25;
-      faces.push(...openBox(x, deck, z - 1.8, x + 1.2, deck + 0.9, z - 0.85));
-      faces.push(...openBox(x, deck, z + 0.85, x + 1.2, deck + 0.9, z + 1.8));
+      put(C.escuro, openBox(x, deck, z - 1.8, x + 1.2, deck + 0.9, z - 0.85));
+      put(C.escuro, openBox(x, deck, z + 0.85, x + 1.2, deck + 0.9, z + 1.8));
     }
   }
   // Baias de concreto sob a plataforma, abertas para o corredor do rejeito.
-  for (const x of [34, 40, 46, 52]) faces.push(...box(x - 0.12, 0, z0 + 0.4, x + 0.12, 3.1, z1 - 0.4));
+  for (const x of [34, 40, 46, 52]) put(C.concreto, box(x - 0.12, 0, z0 + 0.4, x + 0.12, 3.1, z1 - 0.4));
   // Uma escada ao lado de cada alimentador e outra no fim, para o corredor.
   for (const z of LINES) lines.push(...stair(x0, 27.6, z - 2.9, z - 2.0, deck));
   lines.push(...stairZ(z0, 10.6, 49.0, 50.0, deck));
-  return { faces, lines };
+  return { faces, lines, colors };
 }
 
 function esteirasCatacao(): Geo {
@@ -364,20 +403,19 @@ const BALER_Z = 38.5;
 
 function prensas(): Geo {
   return merge(
-    ...BALERS.map((x) => {
+    ...BALERS.map((x): Geo => {
       const z = BALER_Z;
       const cage: Segment[] = [...loop(x + 0.8, z + 0.3, x + 2.4, z + 2.3, 0.2), ...loop(x + 0.8, z + 0.3, x + 2.4, z + 2.3, 2.2)];
       for (const [cx, cz] of [[x + 0.8, z + 0.3], [x + 2.4, z + 0.3], [x + 2.4, z + 2.3], [x + 0.8, z + 2.3]] as const) {
         cage.push([v(cx, 0, cz), v(cx, 2.2, cz)]);
       }
       for (const y of [0.8, 1.5]) cage.push(...loop(x + 0.8, z + 0.3, x + 2.4, z + 2.3, y));
-      return {
+      const body: Geo = {
         faces: [
           ...box(x - 0.7, 0, z, x + 0.7, 1.4, z + 6.0),
           ...box(x - 0.75, 0, z - 1.2, x + 0.75, 1.1, z),
           ...openBox(x - 0.8, 1.4, z + 0.5, x + 0.8, 2.5, z + 2.1),
           ...box(x - 0.85, 0, z + 6.0, x + 0.85, 1.7, z + 6.8),
-          ...cylinder(v(x, 1.7, z + 6.4), v(x, 3.0, z + 6.4), 0.18, 8).faces,
         ],
         lines: [
           ...cage,
@@ -385,6 +423,7 @@ function prensas(): Geo {
           [v(x - 0.7, 0, z + 4.2), v(x - 0.7, 1.4, z + 4.2)], [v(x + 0.7, 0, z + 4.2), v(x + 0.7, 1.4, z + 4.2)],
         ] as Segment[],
       };
+      return merge(tint(C.escuro, solid(cylinder(v(x, 1.7, z + 6.4), v(x, 3.0, z + 6.4), 0.18, 8).faces)), body);
     }),
   );
 }
@@ -438,58 +477,64 @@ function cacambas(): Geo {
     };
   };
   return merge(
-    container(53.2),
-    container(56.2),
-    solid(
+    tint(C.verdeCacamba, container(53.2), container(56.2)),
+    tint(C.concreto, solid(
       box(109.0, 0, 15.0, 119.6, 3.5, 15.4),
       box(108.6, 0, 0.4, 109.0, 3.5, 15.4),
-    ),
+    )),
   );
 }
 
 // ---------------------------------------------------------------- contexto (sem item)
 
 function pilhas(): Geo {
-  return solid(
+  return merge(
     // Rejeito na baia do fundo.
-    pile(111.0, 1.0, 119.0, 7.5, 3.2),
-    pile(110.5, 6.5, 118.5, 14.0, 2.6),
+    tint(C.pilha, solid(pile(111.0, 1.0, 119.0, 7.5, 3.2), pile(110.5, 6.5, 118.5, 14.0, 2.6))),
     // Baia de finos, no canto do lado das prensas, com a esteira que vem da peneira.
-    box(103.4, 0, 41.0, 103.8, 3.0, 49.6),
-    box(103.4, 0, 40.6, 112.0, 3.0, 41.0),
-    pile(104.5, 42.0, 111.0, 49.2, 2.2),
-    conveyor(v(90.0, 1.2, 38.6), v(104.4, 4.4, 44.6), 0.9, 0.35).faces,
+    tint(C.concreto, solid(box(103.4, 0, 41.0, 103.8, 3.0, 49.6), box(103.4, 0, 40.6, 112.0, 3.0, 41.0))),
+    tint(C.pilha, solid(pile(104.5, 42.0, 111.0, 49.2, 2.2))),
+    tint(C.lona, solid(conveyor(v(90.0, 1.2, 38.6), v(104.4, 4.4, 44.6), 0.9, 0.35).faces)),
   );
 }
 
 function veiculos(): Geo {
-  return solid(
-    // Caminhão compactador de coleta, ao lado das pilhas.
-    box(11.0, 0.5, 2.8, 13.2, 3.1, 5.4),
-    box(13.2, 0.9, 2.8, 20.4, 3.7, 5.4),
-    wheel(12.0, 2.8, 0.55, 'z'), wheel(12.0, 5.4, 0.55, 'z'),
-    wheel(17.6, 2.8, 0.55, 'z'), wheel(17.6, 5.4, 0.55, 'z'),
-    wheel(19.0, 2.8, 0.55, 'z'), wheel(19.0, 5.4, 0.55, 'z'),
+  const rodas = (...w: Face[][]) => tint(C.escuro, solid(...w));
+  return merge(
+    // Caminhão compactador de coleta, ao lado das pilhas: cabine branca, caçamba azul.
+    tint(C.branco, solid(box(11.0, 0.5, 2.8, 13.2, 3.1, 5.4))),
+    tint(C.azul, solid(box(13.2, 0.9, 2.8, 20.4, 3.7, 5.4))),
+    rodas(
+      wheel(12.0, 2.8, 0.55, 'z'), wheel(12.0, 5.4, 0.55, 'z'),
+      wheel(17.6, 2.8, 0.55, 'z'), wheel(17.6, 5.4, 0.55, 'z'),
+      wheel(19.0, 2.8, 0.55, 'z'), wheel(19.0, 5.4, 0.55, 'z'),
+    ),
     // Pá carregadeira descarregando na moega do meio.
-    box(10.6, 0.8, 23.6, 14.2, 2.0, 26.4),
-    box(10.8, 2.0, 24.0, 12.4, 3.6, 26.0),
-    wheel(11.4, 23.6, 0.8, 'z', 0.6), wheel(11.4, 26.4, 0.8, 'z', 0.6),
-    wheel(13.6, 23.6, 0.8, 'z', 0.6), wheel(13.6, 26.4, 0.8, 'z', 0.6),
-    frustum(15.6, 23.4, 16.6, 26.6, 15.4, 23.4, 17.2, 26.6, 2.6, 3.6),
+    tint(C.amarelo, solid(
+      box(10.6, 0.8, 23.6, 14.2, 2.0, 26.4),
+      box(10.8, 2.0, 24.0, 12.4, 3.6, 26.0),
+      frustum(15.6, 23.4, 16.6, 26.6, 15.4, 23.4, 17.2, 26.6, 2.6, 3.6),
+    )),
+    rodas(
+      wheel(11.4, 23.6, 0.8, 'z', 0.6), wheel(11.4, 26.4, 0.8, 'z', 0.6),
+      wheel(13.6, 23.6, 0.8, 'z', 0.6), wheel(13.6, 26.4, 0.8, 'z', 0.6),
+    ),
     // Minicarregadeiras: no corredor das baias e perto da baia de rejeito.
-    box(42.0, 0.2, 11.8, 43.5, 1.9, 13.2), frustum(43.5, 11.7, 44.1, 13.3, 43.5, 11.7, 44.3, 13.3, 0.1, 0.6),
-    box(88.0, 0.2, 9.0, 89.5, 1.9, 10.4), frustum(86.9, 8.9, 88.0, 10.5, 86.7, 8.9, 88.0, 10.5, 0.1, 0.6),
-    box(105.0, 0.2, 17.0, 106.5, 1.9, 18.4),
+    tint(C.amarelo, solid(
+      box(42.0, 0.2, 11.8, 43.5, 1.9, 13.2), frustum(43.5, 11.7, 44.1, 13.3, 43.5, 11.7, 44.3, 13.3, 0.1, 0.6),
+      box(88.0, 0.2, 9.0, 89.5, 1.9, 10.4), frustum(86.9, 8.9, 88.0, 10.5, 86.7, 8.9, 88.0, 10.5, 0.1, 0.6),
+      box(105.0, 0.2, 17.0, 106.5, 1.9, 18.4),
+    )),
     // Caminhão com braço (roll-on) entre as prensas e as caçambas.
-    box(49.6, 0.6, 43.4, 52.0, 3.1, 45.6),
-    box(49.9, 0.6, 37.0, 51.7, 1.1, 43.4),
-    wheel(49.6, 44.2, 0.5, 'x'), wheel(52.0, 44.2, 0.5, 'x'),
-    wheel(49.6, 38.4, 0.5, 'x'), wheel(52.0, 38.4, 0.5, 'x'),
-    box(50.4, 1.1, 39.0, 51.2, 2.6, 39.6),
+    tint(C.vermelho, solid(
+      box(49.6, 0.6, 43.4, 52.0, 3.1, 45.6),
+      box(49.9, 0.6, 37.0, 51.7, 1.1, 43.4),
+      box(50.4, 1.1, 39.0, 51.2, 2.6, 39.6),
+    )),
+    rodas(wheel(49.6, 44.2, 0.5, 'x'), wheel(52.0, 44.2, 0.5, 'x'), wheel(49.6, 38.4, 0.5, 'x'), wheel(52.0, 38.4, 0.5, 'x')),
     // Empilhadeira.
-    box(58.6, 0.2, 45.2, 59.8, 1.4, 47.0),
-    box(58.6, 1.4, 45.8, 59.8, 2.3, 47.0),
-    box(58.7, 0, 44.6, 59.7, 2.8, 44.8),
+    tint(C.amarelo, solid(box(58.6, 0.2, 45.2, 59.8, 1.4, 47.0), box(58.6, 1.4, 45.8, 59.8, 2.3, 47.0))),
+    tint(C.escuro, solid(box(58.7, 0, 44.6, 59.7, 2.8, 44.8))),
   );
 }
 
@@ -499,7 +544,7 @@ function aspiracao(): Geo {
   const TX0 = 78, TX1 = 88, TZ0 = 39, TZ1 = 46, TH = 9.4;
   // Torre de decantação de filmes: três células, mezanino no topo com ventiladores e escada.
   parts.push(
-    solid(box(TX0, 0, TZ0, TX1, TH, TZ1)),
+    tint(C.branco, solid(box(TX0, 0, TZ0, TX1, TH, TZ1))),
     wire(
       loop(TX0, TZ0, TX1, TZ1, 3.1), loop(TX0, TZ0, TX1, TZ1, 6.2),
       [TX0 + 3.33, TX0 + 6.67].flatMap((x): Segment[] => [[v(x, 0, TZ0), v(x, TH, TZ0)], [v(x, 0, TZ1), v(x, TH, TZ1)]]),
@@ -508,21 +553,22 @@ function aspiracao(): Geo {
     ),
   );
   for (const x of [TX0 + 1.8, TX0 + 5, TX0 + 8.2]) {
-    parts.push(solid(cylinder(v(x, TH, 44.6), v(x, TH + 0.9, 44.6), 0.6, 10).faces, box(x - 0.3, TH, 43.2, x + 0.3, TH + 0.5, 43.8)));
+    parts.push(tint(C.azul, solid(cylinder(v(x, TH, 44.6), v(x, TH + 0.9, 44.6), 0.6, 10).faces, box(x - 0.3, TH, 43.2, x + 0.3, TH + 0.5, 43.8))));
   }
   LINES.forEach((z, i) => {
     // Ventilador ao lado de cada overband, puxando o ar da peneira.
     const fan = v(72.0, 8.4, z - 2.4);
     parts.push(
-      solid(cylinder(v(fan.x, fan.y, fan.z - 0.35), v(fan.x, fan.y, fan.z + 0.35), 0.75, 10).faces, box(71.5, P2.up, z - 2.8, 72.5, 7.65, z - 2.0)),
-      duct([v(62.6, 7.2, z - 0.3), v(64.0, 10.0, z - 0.3), v(70.4, 10.0, z - 2.4), v(fan.x, 9.15, fan.z)], 0.35),
+      tint(C.azul, solid(cylinder(v(fan.x, fan.y, fan.z - 0.35), v(fan.x, fan.y, fan.z + 0.35), 0.75, 10).faces)),
+      tint(C.aco, solid(box(71.5, P2.up, z - 2.8, 72.5, 7.65, z - 2.0))),
+      tint(C.aco, duct([v(62.6, 7.2, z - 0.3), v(64.0, 10.0, z - 0.3), v(70.4, 10.0, z - 2.4), v(fan.x, 9.15, fan.z)], 0.35)),
       // Ciclone azul na chegada da peneira.
-      solid(cylinder(v(66.4, 3.4, z + 1.9), v(66.4, 6.2, z + 1.9), 0.55, 10).faces),
+      tint(C.azul, solid(cylinder(v(66.4, 3.4, z + 1.9), v(66.4, 6.2, z + 1.9), 0.55, 10).faces)),
     );
     // Duto branco do vão de descarte até o topo da torre.
     const xs = [90.0, 87.0, 84.0][i]!;
     const xt = [TX0 + 7.4, TX0 + 5.0, TX0 + 2.6][i]!;
-    parts.push(duct([v(xs, P2.up + 0.4, z + 3.0), v(xs, 10.6, z + 3.0), v(xt, 10.6, 42.5), v(xt, TH + 0.05, 42.5)], 0.4));
+    parts.push(tint(C.branco, duct([v(xs, P2.up + 0.4, z + 3.0), v(xs, 10.6, z + 3.0), v(xt, 10.6, 42.5), v(xt, TH + 0.05, 42.5)], 0.4)));
   });
   return merge(...parts);
 }
@@ -566,17 +612,19 @@ function pilhasRecepcao(): Geo {
 }
 
 const shift = (g: Geo, dx: number): Geo => ({
+  ...g,
   faces: g.faces.map((f) => f.map((p) => v(p.x + dx, p.y, p.z))),
   lines: g.lines.map(([a, b]): Segment => [v(a.x + dx, a.y, a.z), v(b.x + dx, b.y, b.z)]),
 });
 
 /** Monta o nó: desloca os equipamentos para dentro do galpão (o galpão em si não) e espelha em z. */
-function node(tag: string, name: string, zoneCode: string, geo: Geo, lowPick = false): DemoNode {
+function node(tag: string, name: string, zoneCode: string, color: string, geo: Geo, lowPick = false): DemoNode {
   const g = tag === 'CIV-01' ? geo : shift(geo, PLANT_DX);
   return {
     tag, name, zoneCode, lowPick,
     faces: g.faces.map((f) => f.map(mirror).reverse()),
     lines: g.lines.map(([a, b]): Segment => [mirror(a), mirror(b)]),
+    faceColors: g.faces.map((_, i) => g.colors?.[i] || color),
   };
 }
 
@@ -585,24 +633,24 @@ export const CONTEXT_TAG_PREFIX = 'CTX-';
 
 /** Um nó por item de DEMO_PROJECT.items, na mesma ordem, seguido das peças de ambientação. */
 export const DEMO_PLANT: readonly DemoNode[] = [
-  node('CIV-01', 'Galpão de triagem', 'Z0', galpao(), true),
-  node('MR-01', 'Moega de recepção', 'Z1', moegas()),
-  node('EA-01', 'Esteira de alimentação', 'Z1', esteirasAlimentacao()),
-  node('RS-01', 'Rasga-sacos', 'Z2', rasgaSacos()),
-  node('PR-01', 'Peneira rotativa (trommel)', 'Z2', trommels()),
-  node('CT-01', 'Cabine de triagem', 'Z3', cabineTriagem()),
-  node('EC-01', 'Esteira de catação', 'Z3', esteirasCatacao()),
-  node('BR-01', 'Baias de recicláveis', 'Z3', baias()),
-  node('SM-01', 'Separador magnético (overband)', 'Z3', overbands()),
-  node('EP-01', 'Esteira da prensa', 'Z4', esteirasPrensa()),
-  node('PE-01', 'Prensa enfardadeira', 'Z4', prensas()),
-  node('ER-01', 'Esteira de rejeito', 'Z5', esteiraRejeito()),
-  node('CR-01', 'Contêiner de rejeito', 'Z5', cacambas()),
-  node(`${CONTEXT_TAG_PREFIX}PILHAS`, 'Pilhas, baias de rejeito e de finos', 'Z1', merge(pilhas(), shift(pilhasRecepcao(), -PLANT_DX))),
-  node(`${CONTEXT_TAG_PREFIX}VEICULOS`, 'Caminhões e máquinas móveis', 'Z1', veiculos()),
-  node(`${CONTEXT_TAG_PREFIX}ASPIRACAO`, 'Aspiração de filmes (dutos, ciclones e torre)', 'Z3', aspiracao()),
-  node(`${CONTEXT_TAG_PREFIX}FARDOS`, 'Fardos prontos', 'Z4', fardos()),
-  node(`${CONTEXT_TAG_PREFIX}CATADORES`, 'Catadores (escala)', 'Z3', catadores()),
+  node('CIV-01', 'Galpão de triagem', 'Z0', C.concreto, galpao(), true),
+  node('MR-01', 'Moega de recepção', 'Z1', C.escuro, moegas()),
+  node('EA-01', 'Esteira de alimentação', 'Z1', C.azul, esteirasAlimentacao()),
+  node('RS-01', 'Rasga-sacos', 'Z2', C.aco, rasgaSacos()),
+  node('PR-01', 'Peneira rotativa (trommel)', 'Z2', C.aco, trommels()),
+  node('CT-01', 'Cabine de triagem', 'Z3', C.plataforma, cabineTriagem()),
+  node('EC-01', 'Esteira de catação', 'Z3', C.lona, esteirasCatacao()),
+  node('BR-01', 'Baias de recicláveis', 'Z3', C.bege, baias()),
+  node('SM-01', 'Separador magnético (overband)', 'Z3', C.azul, overbands()),
+  node('EP-01', 'Esteira da prensa', 'Z4', C.lona, esteirasPrensa()),
+  node('PE-01', 'Prensa enfardadeira', 'Z4', C.laranja, prensas()),
+  node('ER-01', 'Esteira de rejeito', 'Z5', C.lona, esteiraRejeito()),
+  node('CR-01', 'Contêiner de rejeito', 'Z5', C.verdeCacamba, cacambas()),
+  node(`${CONTEXT_TAG_PREFIX}PILHAS`, 'Pilhas, baias de rejeito e de finos', 'Z1', C.pilha, merge(pilhas(), shift(pilhasRecepcao(), -PLANT_DX))),
+  node(`${CONTEXT_TAG_PREFIX}VEICULOS`, 'Caminhões e máquinas móveis', 'Z1', C.amarelo, veiculos()),
+  node(`${CONTEXT_TAG_PREFIX}ASPIRACAO`, 'Aspiração de filmes (dutos, ciclones e torre)', 'Z3', C.aco, aspiracao()),
+  node(`${CONTEXT_TAG_PREFIX}FARDOS`, 'Fardos prontos', 'Z4', C.fardo, fardos()),
+  node(`${CONTEXT_TAG_PREFIX}CATADORES`, 'Catadores (escala)', 'Z3', C.laranja, catadores()),
 ];
 
 export function nodeBounds(n: DemoNode): { min: Vec3; max: Vec3 } {

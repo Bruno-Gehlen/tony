@@ -5,6 +5,7 @@ const OPTIONS: { value: PaintMode; label: string }[] = [
   { value: 'holo', label: 'Holograma' },
   { value: 'status', label: 'Status' },
   { value: 'zona', label: 'Zona' },
+  { value: 'projeto', label: 'Projeto' },
 ];
 
 interface Props {

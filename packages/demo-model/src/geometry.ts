@@ -6,6 +6,8 @@ export type Segment = [Vec3, Vec3];
 export interface Geo {
   faces: Face[];
   lines: Segment[];
+  /** Cor de projeto de cada face (mesmo índice de `faces`); vazio ou ausente = cor padrão da peça. */
+  colors?: string[];
 }
 
 export const v = (x: number, y: number, z: number): Vec3 => ({ x, y, z });

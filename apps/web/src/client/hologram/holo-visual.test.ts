@@ -5,9 +5,9 @@ const calm = { hovered: false, dimmed: false };
 
 describe('visualParams', () => {
   it('holo/tested acende; status/assembling é âmbar #e3b33a e pulsa; zona usa a cor pelo índice', () => {
-    expect(visualParams('tested', 'holo', 0, calm)).toEqual({ color: '#c4ec54', fill: 0.75, edge: 1, dashed: false, pulse: false, glow: true });
-    expect(visualParams('outline', 'holo', 0, calm)).toEqual({ color: '#c4ec54', fill: 0, edge: 0.55, dashed: true, pulse: false, glow: false });
-    expect(visualParams('context', 'holo', 0, calm)).toEqual({ color: '#68806f', fill: 0.04, edge: 0.35, dashed: false, pulse: false, glow: false });
+    expect(visualParams('tested', 'holo', 0, calm)).toEqual({ color: '#c4ec54', fill: 0.75, edge: 1, dashed: false, pulse: false, glow: true, project: false });
+    expect(visualParams('outline', 'holo', 0, calm)).toEqual({ color: '#c4ec54', fill: 0, edge: 0.55, dashed: true, pulse: false, glow: false, project: false });
+    expect(visualParams('context', 'holo', 0, calm)).toEqual({ color: '#68806f', fill: 0.04, edge: 0.35, dashed: false, pulse: false, glow: false, project: false });
     const a = visualParams('assembling', 'status', 0, calm);
     expect(a).toMatchObject({ color: '#e3b33a', pulse: true, fill: 0.22, edge: 0.95 });
     expect(visualParams('outline', 'status', 0, calm).color).toBe('#96a89e');
@@ -24,6 +24,14 @@ describe('visualParams', () => {
     expect(h.fill).toBeCloseTo(0.25);
     expect(h.edge).toBe(1);
     expect(visualParams('tested', 'holo', 0, { hovered: true, dimmed: false }).fill).toBe(0.9);
+  });
+  it('projeto: cores do projeto a 40% (ambientação 30%), sem tracejado, pulso nem brilho, em qualquer etapa', () => {
+    for (const v of ['outline', 'assembling', 'tested'] as const) {
+      expect(visualParams(v, 'projeto', 0, calm)).toMatchObject({ fill: 0.4, dashed: false, pulse: false, glow: false, project: true });
+    }
+    expect(visualParams('context', 'projeto', 0, calm)).toMatchObject({ fill: 0.3, project: true });
+    expect(visualParams('assembled', 'projeto', 0, { hovered: true, dimmed: false }).fill).toBeCloseTo(0.55);
+    expect(visualParams('assembled', 'projeto', 0, { hovered: false, dimmed: true }).fill).toBeCloseTo(0.1);
   });
   it('dimmed reduz fill e edge a 25%', () => {
     const d = visualParams('assembled', 'holo', 0, { hovered: false, dimmed: true });

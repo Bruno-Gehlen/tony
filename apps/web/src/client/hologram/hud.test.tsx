@@ -265,6 +265,12 @@ describe('HUD do holograma', () => {
       ['Z3 · Catação', '#5aa8e8'],
       ['Peça sem acompanhamento', '#68806f'],
     ]);
+
+    await userEvent.click(within(paint).getByRole('button', { name: 'Projeto' }));
+    await waitFor(() => expect(search(router)).toBe('?pintar=projeto'));
+    expect(within(paint).getByRole('button', { name: 'Projeto' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(legend()).getByText('Cores do projeto')).toBeInTheDocument();
+    expect(swatches()[0]).toEqual(['Esteiras', '#16875a']);
   });
 
   it('?item=XYZ desconhecido é retirado da URL', async () => {

@@ -36,6 +36,13 @@ describe('DEMO_PLANT', () => {
     }
   });
 
+  it('toda face tem uma cor de projeto em hexadecimal', () => {
+    for (const n of DEMO_PLANT) {
+      expect(n.faceColors).toHaveLength(n.faces.length);
+      for (const c of n.faceColors) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+    }
+  });
+
   it('nenhuma coordenada é NaN e toda face tem ao menos 3 vértices', () => {
     for (const n of DEMO_PLANT) {
       expect(n.faces.length + n.lines.length, n.tag).toBeGreaterThan(0);

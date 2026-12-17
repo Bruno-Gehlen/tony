@@ -18,6 +18,8 @@ import {
   Vector3,
   Raycaster,
   Vector2,
+  NormalBlending,
+  type Object3D,
   type Mesh,
   type PerspectiveCamera,
 } from 'three';
@@ -25,7 +27,7 @@ import { DEMO_SITE, nodeBounds, type DemoNode, type Vec3 } from '@tony/demo-mode
 import { fmtPct } from '../../lib/format';
 import type { PaintMode } from '../tracking/use-tracking-url';
 import { createHoloMaterial } from './holo-material';
-import { LIME, ZONE_PALETTE, visualParams, type VisualParams } from './holo-visual';
+import { LIME, PROJECT_EDGE, ZONE_PALETTE, visualParams, type VisualParams } from './holo-visual';
 import {
   clickTarget,
   CONTEXT_HIT,
@@ -94,21 +96,50 @@ function reducedMotion(): boolean {
 interface NodeGeometry {
   fill: BufferGeometry;
   lines: BufferGeometry;
+  /** Cor das arestas no modo "Projeto": a cor mais comum das faces, clareada. */
+  edge: Color;
 }
 
-/** Faces convexas → triângulos em leque; linhas = `lines` do nó + arestas das faces (limiar 20°). */
+function projectEdge(colors: readonly string[]): Color {
+  const count = new Map<string, number>();
+  for (const c of colors) count.set(c, (count.get(c) ?? 0) + 1);
+  let best = PROJECT_EDGE;
+  let n = 0;
+  for (const [c, k] of count) if (k > n) [best, n] = [c, k];
+  return new Color(best).lerp(new Color(PROJECT_EDGE), 0.2);
+}
+
+/** Luz fixa só para sombrear as cores do projeto (o holograma não usa luz). */
+const SHADE_LIGHT = new Vector3(0.35, 1, 0.25).normalize();
+
+/**
+ * Faces convexas → triângulos em leque; linhas = `lines` do nó + arestas das faces (limiar 20°).
+ * Cada vértice leva a cor de projeto da face, já sombreada pela inclinação da face.
+ */
 function buildNodeGeometry(node: DemoNode): NodeGeometry {
   const tri: number[] = [];
+  const rgb: number[] = [];
+  const c = new Color();
+  const e1 = new Vector3();
+  const e2 = new Vector3();
   const push = (p: Vec3) => tri.push(p.x, p.y, p.z);
-  for (const face of node.faces) {
+  node.faces.forEach((face, fi) => {
+    const [a, b, d] = [face[0]!, face[1]!, face[2]!];
+    e1.set(b.x - a.x, b.y - a.y, b.z - a.z);
+    e2.set(d.x - a.x, d.y - a.y, d.z - a.z);
+    const n = e1.cross(e2).normalize();
+    const shade = 0.55 + 0.45 * Math.abs(n.dot(SHADE_LIGHT));
+    c.set(node.faceColors[fi] ?? '#8e979c').multiplyScalar(shade);
     for (let i = 1; i < face.length - 1; i++) {
       push(face[0]!);
       push(face[i]!);
       push(face[i + 1]!);
+      for (let k = 0; k < 3; k++) rgb.push(c.r, c.g, c.b);
     }
-  }
+  });
   const fill = new BufferGeometry();
   fill.setAttribute('position', new Float32BufferAttribute(tri, 3));
+  fill.setAttribute('color', new Float32BufferAttribute(rgb, 3));
   fill.computeVertexNormals();
 
   const seg: number[] = [];
@@ -122,7 +153,7 @@ function buildNodeGeometry(node: DemoNode): NodeGeometry {
   lines.setAttribute('position', new Float32BufferAttribute(seg, 3));
   // `lineDistance` para o tracejado de "não fabricado".
   new LineSegments(lines).computeLineDistances();
-  return { fill, lines };
+  return { fill, lines, edge: projectEdge(node.faceColors) };
 }
 
 function sphereOfPlant(nodes: SceneNode[]): { center: Vec3; radius: number; half?: Vec3 } {
@@ -155,7 +186,7 @@ interface HoloNodeProps {
   index: number;
   count: number;
   clock: Clock;
-  register(tag: string, mesh: Mesh | null): void;
+  register(tag: string, obj: Object3D | null): void;
 }
 
 const HoloNode = memo(function HoloNode({ sn, params, index, count, clock, register }: HoloNodeProps) {
@@ -165,6 +196,13 @@ const HoloNode = memo(function HoloNode({ sn, params, index, count, clock, regis
     () => ({
       fill: createHoloMaterial(false),
       shell: createHoloMaterial(true),
+      project: new MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        depthWrite: false,
+        blending: NormalBlending,
+        side: DoubleSide,
+      }),
       line: new LineBasicMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending }),
       dashed: new LineDashedMaterial({
         transparent: true,
@@ -214,26 +252,38 @@ const HoloNode = memo(function HoloNode({ sn, params, index, count, clock, regis
     s.uFill.value = p.fill * 0.35 * intro;
     s.uTime.value = t;
 
+    mats.project.opacity = p.fill * intro;
+
     for (const m of [mats.line, mats.dashed]) {
-      m.color.copy(color);
+      // Linhas aditivas somam e viram branco onde se cruzam: no modo "Projeto" a cor tem de ficar.
+      const blending = p.project ? NormalBlending : AdditiveBlending;
+      if (m.blending !== blending) {
+        m.blending = blending;
+        m.needsUpdate = true;
+      }
+      if (p.project) m.color.copy(geo.edge);
+      else m.color.copy(color);
       m.opacity = p.edge * intro * pulse;
     }
   });
 
   const k = 1.03;
+  // O galpão (`lowPick`) só reage pelas arestas (pilares e tesouras): piso e mureta não pegam
+  // clique nem hover, senão qualquer ponto vazio do galpão o selecionaria.
+  const pickRef = (o: Object3D | null) => {
+    register(tag, o);
+    return () => register(tag, null);
+  };
   return (
     <group>
       <mesh
-        ref={(m) => {
-          register(tag, m);
-          return () => register(tag, null);
-        }}
+        ref={node.lowPick ? undefined : pickRef}
         geometry={geo.fill}
-        material={mats.fill}
+        material={params.project ? mats.project : mats.fill}
         userData={{ tag }}
         dispose={null}
       />
-      {params.glow && (
+      {params.glow && !params.project && (
         <mesh
           geometry={geo.fill}
           material={mats.shell}
@@ -242,7 +292,13 @@ const HoloNode = memo(function HoloNode({ sn, params, index, count, clock, regis
           dispose={null}
         />
       )}
-      <lineSegments geometry={geo.lines} material={params.dashed ? mats.dashed : mats.line} dispose={null} />
+      <lineSegments
+        ref={node.lowPick ? pickRef : undefined}
+        geometry={geo.lines}
+        material={params.dashed ? mats.dashed : mats.line}
+        userData={{ tag }}
+        dispose={null}
+      />
     </group>
   );
 });
@@ -401,19 +457,24 @@ function CameraRig({ selKey, hasSelection, target, offset, reduced }: CameraRigP
 
 // ---------------------------------------------------------------- clique e hover
 
+/** Tolerância, em pixels, para o clique e o hover acertarem uma aresta do galpão. */
+const LINE_PICK_PX = 5;
+
 interface PickerProps {
-  meshes: Map<string, Mesh>;
+  meshes: Map<string, Object3D>;
+  /** Centro da usina: dá a distância usada para converter a tolerância das arestas em metros. */
+  center: Vec3;
   nodes: SceneNode[];
   hoverEnabled: boolean;
   onHover(tag: string | null): void;
   onPick(tag: string | null): void;
 }
 
-function Picker({ meshes, nodes, hoverEnabled, onHover, onPick }: PickerProps) {
+function Picker({ meshes, center, nodes, hoverEnabled, onHover, onPick }: PickerProps) {
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
-  const latest = useRef({ nodes, hoverEnabled, onHover, onPick, camera });
-  latest.current = { nodes, hoverEnabled, onHover, onPick, camera };
+  const latest = useRef({ nodes, hoverEnabled, onHover, onPick, camera, center });
+  latest.current = { nodes, hoverEnabled, onHover, onPick, camera, center };
 
   useEffect(() => {
     const el = gl.domElement;
@@ -427,7 +488,12 @@ function Picker({ meshes, nodes, hoverEnabled, onHover, onPick }: PickerProps) {
     const hitsAt = (e: PointerEvent) => {
       const r = el.getBoundingClientRect();
       ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
-      raycaster.setFromCamera(ndc, latest.current.camera);
+      const cam = latest.current.camera;
+      raycaster.setFromCamera(ndc, cam);
+      const { center: o } = latest.current;
+      const dist = cam.position.distanceTo(new Vector3(o.x, o.y, o.z));
+      const fov = (cam as PerspectiveCamera).fov ?? FOV;
+      raycaster.params.Line = { threshold: (LINE_PICK_PX * 2 * dist * Math.tan((fov * Math.PI) / 360)) / r.height };
       return raycaster
         .intersectObjects([...meshes.values()], false)
         .map((h) => ({ tag: (h.object.userData as { tag: string }).tag, distance: h.distance }));
@@ -604,9 +670,9 @@ function zoneColor(paint: PaintMode, index: number): string {
 export function HoloCanvas({ scene, paint, selected, hoveredTag, onHover, onPick, active, mobile, onContextLost }: HoloCanvasProps) {
   const [reduced] = useState(reducedMotion);
   const clock = useMemo<Clock>(() => ({ t0: null, reduced }), [reduced]);
-  const meshes = useMemo(() => new Map<string, Mesh>(), []);
+  const meshes = useMemo(() => new Map<string, Object3D>(), []);
   const register = useMemo(
-    () => (tag: string, mesh: Mesh | null) => {
+    () => (tag: string, mesh: Object3D | null) => {
       if (mesh) meshes.set(tag, mesh);
       else meshes.delete(tag);
     },
@@ -718,7 +784,7 @@ export function HoloCanvas({ scene, paint, selected, hoveredTag, onHover, onPick
         <Labels slots={slots} labels={labels} layer={labelLayer} />
         <ZoneLabelDeclutter zones={zoneSlots} layer={labelLayer} />
         <CameraRig selKey={selKey} hasSelection={selected !== null} target={target} offset={offset} reduced={reduced} />
-        <Picker meshes={meshes} nodes={scene.nodes} hoverEnabled={!mobile} onHover={onHover} onPick={onPick} />
+        <Picker meshes={meshes} center={plant.center} nodes={scene.nodes} hoverEnabled={!mobile} onHover={onHover} onPick={onPick} />
       </Canvas>
       <div className={styles.film} aria-hidden="true" />
       <div ref={labelLayer} className={styles.labels} />
