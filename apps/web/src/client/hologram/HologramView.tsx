@@ -161,7 +161,7 @@ export function HologramView({ projectId, overview, active, tracking, onContextL
     };
   }
 
-  const rootClass = [styles.holo, mobile && styles.mobile, detail && styles.hasDetail].filter(Boolean).join(' ');
+  const rootClass = [styles.holo, mobile && styles.mobile, detail && styles.hasDetail, paint === 'zona' && styles.paintZona].filter(Boolean).join(' ');
 
   return (
     <div className={rootClass}>

@@ -50,6 +50,9 @@
    sem barra visível; em telas baixas o painel ainda rola com a roda do mouse ou o toque. */
 .tl { top: 18px; left: 18px; width: 318px; max-height: calc(100% - 120px); overflow: hidden auto; scrollbar-width: none; padding: 16px 16px 10px; }
 .tl::-webkit-scrollbar { display: none; }
+/* Desktop: a lista de zonas termina acima da legenda (embaixo à esquerda, ~183 px; ~253 px no modo Zona) e rola dentro do espaço que sobra. */
+.holo:not(.mobile) .tl { max-height: calc(100% - 235px); }
+.holo.paintZona:not(.mobile) .tl { max-height: calc(100% - 305px); }
 .tr { top: 18px; right: 18px; width: 300px; padding: 12px 14px; }
 .bl { bottom: 18px; left: 18px; padding: 12px 14px; }
 .bc { bottom: 18px; left: 50%; transform: translateX(-50%); padding: 8px 10px; display: flex; align-items: center; gap: 12px; }
