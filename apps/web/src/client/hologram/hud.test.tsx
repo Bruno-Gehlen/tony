@@ -226,24 +226,21 @@ describe('HUD do holograma', () => {
     );
   });
 
-  it('trocar "Pintar por" para Status troca a legenda pelas cores de status', async () => {
+  it('"Pintar por" começa em Projeto e cada modo troca a legenda', async () => {
     const { router } = setup();
     await hud();
     const swatches = () =>
       within(legend())
         .getAllByRole('listitem')
         .map((li) => [li.textContent, (li.querySelector('[data-swatch]') as HTMLElement).style.getPropertyValue('--sc')]);
-    expect(within(legend()).getByText('Situação de cada peça')).toBeInTheDocument();
-    expect(swatches()).toEqual([
-      ['Não fabricado', '#c4ec54'],
-      ['Fabricado / em transporte', '#c4ec54'],
-      ['Em montagem', '#c4ec54'],
-      ['Montado', '#c4ec54'],
-      ['Testado e pronto', '#c4ec54'],
-      ['Peça sem acompanhamento', '#68806f'],
-    ]);
-
     const paint = screen.getByRole('group', { name: 'Pintar por' });
+    // Padrão: cores do projeto, sem `pintar` na URL.
+    expect(within(paint).getByRole('button', { name: 'Projeto' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(legend()).getByText('Cores do projeto')).toBeInTheDocument();
+    expect(swatches()[0]).toEqual(['Esteiras', '#16875a']);
+
+    expect(within(paint).queryByRole('button', { name: 'Holograma' })).not.toBeInTheDocument();
+
     await userEvent.click(within(paint).getByRole('button', { name: 'Status' }));
     await waitFor(() => expect(search(router)).toBe('?pintar=status'));
     expect(within(paint).getByRole('button', { name: 'Status' })).toHaveAttribute('aria-pressed', 'true');
@@ -265,6 +262,10 @@ describe('HUD do holograma', () => {
       ['Z3 · Catação', '#5aa8e8'],
       ['Peça sem acompanhamento', '#68806f'],
     ]);
+
+    await userEvent.click(within(paint).getByRole('button', { name: 'Projeto' }));
+    await waitFor(() => expect(search(router)).toBe(''));
+    expect(within(paint).getByRole('button', { name: 'Projeto' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('?item=XYZ desconhecido é retirado da URL', async () => {
