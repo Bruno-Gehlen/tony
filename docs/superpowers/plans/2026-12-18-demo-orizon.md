@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A usina de demonstração vira a UTM da Orizon (50 peças, 6 setores, 4 etapas por peça com as datas
+**Goal:** A usina de demonstração vira a UTM da Orizon (83 peças, 8 setores, 4 etapas por peça com as datas
 oficiais e o % de fabricação do Notion), com o 3D por peça numerada, sem mudar os números fixados nos testes
 de cálculo.
 
@@ -48,13 +48,13 @@ status, marcos e mapeamento 3D — elas são os valores exatos a usar).
 
 1. **Banco que já tem a demonstração antiga** (PC do usuário e VPS): o seed não pode falhar por e-mail ou
    organização repetidos e precisa criar a Orizon para os usuários de demonstração que já existem. → Tarefa 4.
-2. **% de cada peça igual ao "Progresso" do Notion** (94, 100, 69, 11, 33, 100, 10, 17, 13, 33, 88, 22): um
+2. **% de cada peça igual ao "Progresso" do Notion** (94, 100, 69, 11, 33, 10, 17, 13, 88, 22, 75, 44, 20): um
    erro de leitura de status muda o número que a fábrica conhece de cor. → Tarefa 3.
-3. **Peças sem forma no 3D** (BC-01, TO-0n, TH-0n, CV-01, PN-01, IE-01): aparecem no modo Dados e não oferecem
+3. **Peças sem forma no 3D** (as 33 de `DEMO_NO_MODEL_TAGS`): aparecem no modo Dados e não oferecem
    "ver no holograma"; o holograma não quebra. → Tarefa 3.
 4. **Fabricação a 100% sem data de término**: a gaveta e a ficha da peça não mostram data inventada nem
    "Atrasado"; a peça fica "No prazo". → Tarefa 3.
-5. **Rótulos dos 6 setores no holograma**: Classificação e Separação magnética ficam próximas; os rótulos não
+5. **Rótulos dos 8 setores no holograma**: Classificação, Separação de metais e Aspiração de filmes ficam próximas; os rótulos não
    podem se sobrepor (o e2e já confere). → Tarefa 4.
 
 ---
@@ -131,19 +131,20 @@ Refatoração pura: nenhum número muda.
   - `FABRICATION_STEPS: readonly string[]` (os 9 textos de tarefa, na ordem)
   - `fabricationPercent(statuses: StepStatus[]): number`
   - `fabricationTasks(statuses: StepStatus[]): DemoTask[]`
-  - `DEMO_PROJECT: DemoProjectData` = Orizon (spec), `DEMO_NO_MODEL_TAGS: readonly string[]` =
-    `['BC-01','TO-01','TO-02','TO-03','TH-01','TH-02','TH-03','CV-01','PN-01','IE-01']`
+  - `DEMO_PROJECT: DemoProjectData` = Orizon (spec), `DEMO_NO_MODEL_TAGS: readonly string[]` = as 33 tags
+    sem forma no 3D da spec, na ordem dos itens: BC-01, MS-01..03, TH-01..03, TP-01..03, PP-01..03,
+    VF-01..04, VI-01..03, VD-01..03, VP-01, PV-01, TO-01..03, OS-01, TX-01, CV-01, PN-01, IE-01
 - Produces (em `plant.ts`): `DEMO_PLANT` com um nó por item de `DEMO_PROJECT` que não está em
   `DEMO_NO_MODEL_TAGS`, na ordem dos itens, com tag, nome e setor iguais aos do item, seguido das
   ambientações (`CTX-…`), entre elas `CTX-GALPAO` com `lowPick`.
 
 - [ ] **Step 1:** Testes em `demo.test.ts`:
-  - `fabricationPercent` para cada combinação da tabela da spec dá o "% fab." dela (94, 100, 69, 11, 33, 100,
-    10, 17, 13, 33, 88, 22…);
+  - `fabricationPercent` para cada combinação de status da tabela da spec dá o "% fab." dela (todas as
+    linhas da tabela, inclusive 75, 44, 88 e 20);
   - `fabricationTasks(RS)` → 8 tarefas, `Elemento de máquina (incompleto)` aberta, `Montagem (fábrica)`
     concluída; `fabricationTasks(PN)` → `Detalhamento (em andamento)`, `Montagem (fábrica)`,
     `Elemento de máquina`, todas abertas;
-  - `DEMO_PROJECT`: 50 itens; por setor Z1..Z6 = 6, 12, 3, 16, 6, 7; tags na ordem da spec; todo item com as
+  - `DEMO_PROJECT`: 83 itens; por setor Z1..Z8 = 6, 12, 3, 22, 7, 19, 8, 6; tags na ordem da spec; todo item com as
     4 etapas do modelo `equipment` (nome, peso, visual, campo) e as datas da spec; Fabricação com o %
     do Notion e as demais a 0; % do item = metade do % de fabricação; os 6 marcos; `pendings` vazio;
     nenhum item `civil`.
@@ -156,7 +157,8 @@ Refatoração pura: nenhum número muda.
 - [ ] **Step 4:** Reorganizar `plant.ts` pelo mapeamento da spec: dividir por linha os construtores que hoje
   desenham as 3 linhas juntas; a plataforma primária em 3 faixas de z (`[15, 21.7]`, `[21.7, 28.3]`,
   `[28.3, 35]`); guarda-corpos por faixa; estrutura do overband como peça sólida; gaiolas das 4 prensas como
-  `GA-01..04`; o "trommel" vira classificador balístico (mesma carcaça inclinada de `(57.6, 5.6, z)` a
+  `GA-01..04`; a aspiração de filmes dividida em `TF-0n`, `VS-0n` e `SC-01` (a torre e os ventiladores do
+  topo ficam como ambientação); as esteiras de rejeito em `TR-01` e `TG-01`; o "trommel" vira classificador balístico (mesma carcaça inclinada de `(57.6, 5.6, z)` a
   `(68.2, 8.6, z)`, largura 2,2; sem tambor nem janelas redondas; deck de pás em linhas; painéis azuis e motor
   amarelo mantidos; saída de pesados na ponta baixa); o resto vira ambientação, como diz a spec. Cores do
   modo Projeto pela paleta existente. Rodar `plant.test.ts`: passa.
