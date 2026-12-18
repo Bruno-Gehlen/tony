@@ -54,7 +54,7 @@ const overlaps = (a: Box, b: Box) => a.x < b.x + b.w && b.x < a.x + a.w && a.y <
 
 test.describe.configure({ mode: 'serial' });
 
-test('cliente entra, vê o holograma, clica na cabine e vê o detalhe', async ({ browser }) => {
+test('cliente entra, vê o holograma, clica no classificador e vê o detalhe', async ({ browser }) => {
   const { context, page } = await clientSession(browser);
   await expect(page.getByTestId('holo-canvas')).toBeVisible();
   await expect(page.locator('[data-holo-label="Z4"]')).toBeVisible();
@@ -72,16 +72,30 @@ test('cliente entra, vê o holograma, clica na cabine e vê o detalhe', async ({
   await expect(label).toBeVisible();
 
   // A peça fica logo abaixo da âncora do rótulo (sem o deslocamento `--dy` do espalhamento), mas há peças
-  // coladas nela: varre uma pequena grade ao redor até o clique cair em CB-01.
-  const center = await settledCenter(label);
-  const dy = await label.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--dy')) || 0);
-  const anchorY = center.y - dy;
-  search: for (let oy = 28; oy <= 48; oy += 4) {
-    for (let ox = 15; ox <= 40; ox += 5) {
-      await page.mouse.click(center.x + ox, anchorY + oy);
-      if (/item=CB-01/.test(page.url())) break search;
+  // coladas nela: varre uma pequena grade ao redor. Depois de cada clique espera a URL reagir; se caiu em outra
+  // peça (a câmera se move), refoca o setor e recomeça a varredura da posição seguinte, para o resultado não
+  // depender de o clique anterior ter terminado.
+  const zoneButton = page.getByRole('region', { name: 'Resumo do projeto' }).getByRole('button', { name: /Classificação/ });
+  const points: [number, number][] = [];
+  for (let oy = 28; oy <= 48; oy += 4) for (let ox = 15; ox <= 40; ox += 5) points.push([ox, oy]);
+  let picked = false;
+  for (const [ox, oy] of points) {
+    const center = await settledCenter(page.locator('[data-holo-label="CB-01"]'));
+    const dy = await page.locator('[data-holo-label="CB-01"]').evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--dy')) || 0);
+    await page.mouse.click(center.x + ox, center.y - dy + oy);
+    const hit = await expect
+      .poll(() => (/item=([^&]+)/.exec(page.url()) ?? [])[1] ?? null, { timeout: 1_500 })
+      .not.toBeNull()
+      .then(() => true, () => false);
+    if (!hit) continue;
+    if (/item=CB-01/.test(page.url())) {
+      picked = true;
+      break;
     }
+    await zoneButton.click();
+    await expect(page).not.toHaveURL(/item=/);
   }
+  expect(picked).toBe(true);
 
   await expect(page).toHaveURL(/item=CB-01/);
   const detail = page.getByRole('region', { name: 'Detalhe do item' });
@@ -90,7 +104,7 @@ test('cliente entra, vê o holograma, clica na cabine e vê o detalhe', async ({
   await context.close();
 });
 
-test('Ver nos dados → leva à tabela com a linha da cabine destacada', async ({ browser }) => {
+test('Ver nos dados → leva à tabela com a linha do classificador destacada', async ({ browser }) => {
   const { context, page } = await clientSession(browser);
   await page.goto('/p/ORIZON?item=CB-01');
   const detail = page.getByRole('region', { name: 'Detalhe do item' });
@@ -102,7 +116,7 @@ test('Ver nos dados → leva à tabela com a linha da cabine destacada', async (
   await context.close();
 });
 
-test('líder muda a etapa da cabine e o holograma do cliente atualiza sem recarregar', async ({ browser }) => {
+test('líder muda a etapa do classificador e o holograma do cliente atualiza sem recarregar', async ({ browser }) => {
   const client = await clientSession(browser);
   await client.page.goto('/p/ORIZON?item=CB-01');
   const detail = client.page.getByRole('region', { name: 'Detalhe do item' });
