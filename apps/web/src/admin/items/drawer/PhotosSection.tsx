@@ -31,7 +31,8 @@ interface Entry {
 
 interface Props {
   projectId: string;
-  itemId: string;
+  /** Sem peça: fotos do projeto como um todo (aba Fotos). */
+  itemId?: string;
 }
 
 const TYPES: readonly string[] = PHOTO_CONTENT_TYPES;
@@ -61,12 +62,12 @@ export function PhotosSection({ projectId, itemId }: Props) {
 
   const photos = useQuery({
     queryKey: qk.photos(projectId, itemId),
-    queryFn: () => api<PhotosResponse>(`/api/projects/${projectId}/photos?itemId=${itemId}`),
+    queryFn: () => api<PhotosResponse>(`/api/projects/${projectId}/photos${itemId ? `?itemId=${itemId}` : ''}`),
   });
 
   const refreshPhotos = () => {
     void qc.invalidateQueries({ queryKey: qk.photos(projectId) });
-    void qc.invalidateQueries({ queryKey: qk.item(projectId, itemId) });
+    if (itemId) void qc.invalidateQueries({ queryKey: qk.item(projectId, itemId) });
   };
 
   const sync = () => setEntries([...ref.current]);
@@ -184,7 +185,7 @@ export function PhotosSection({ projectId, itemId }: Props) {
 
   return (
     <section className={styles.section} aria-label="Fotos">
-      <h3 className={styles.label}>Fotos</h3>
+      {itemId && <h3 className={styles.label}>Fotos</h3>}
       <div className={styles.photoMeta}>
         <div role="group" aria-label="Origem das fotos" className={styles.originGroup}>
           {(['site', 'factory'] as const).map((o) => (
@@ -269,7 +270,7 @@ export function PhotosSection({ projectId, itemId }: Props) {
 
       {photos.error && <p role="alert" className={styles.error}>{photos.error.message}</p>}
       {photos.data && photos.data.photos.length > 0 && (
-        <ul className={styles.thumbs} aria-label="Fotos do item">
+        <ul className={styles.thumbs} aria-label={itemId ? 'Fotos do item' : 'Fotos do projeto'}>
           {photos.data.photos.map((p) => (
             <li key={p.id}>
               <button type="button" className={styles.thumb} aria-label={`Abrir foto${p.caption ? `: ${p.caption}` : ''}`} onClick={() => setViewing(p)}>

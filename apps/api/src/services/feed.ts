@@ -1,5 +1,5 @@
 import { formatBR, type FeedItem, type SessionUser } from '@tony/shared';
-import { and, asc, desc, eq, gte, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, inArray, lt, isNull } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { changeEvents, feedEntries, items, photos, users } from '../db/schema.js';
 import type { Storage } from '../storage/storage.js';
@@ -108,7 +108,7 @@ export async function upsertFeed(
   app: FastifyInstance,
   user: SessionUser,
   projectId: string,
-  itemId: string,
+  itemId: string | null,
   newEvents: EventRow[],
 ): Promise<boolean> {
   if (!newEvents.length) return false;
@@ -119,7 +119,7 @@ export async function upsertFeed(
     .where(
       and(
         eq(feedEntries.userId, user.id),
-        eq(feedEntries.itemId, itemId),
+        itemId ? eq(feedEntries.itemId, itemId) : isNull(feedEntries.itemId),
         gte(feedEntries.endedAt, new Date(now.getTime() - FEED_WINDOW_MS)),
       ),
     )
@@ -161,7 +161,7 @@ export async function listFeed(
   const rows = await db
     .select({ f: feedEntries, itemName: items.name, itemTag: items.tag, userName: users.name })
     .from(feedEntries)
-    .innerJoin(items, eq(items.id, feedEntries.itemId))
+    .leftJoin(items, eq(items.id, feedEntries.itemId))
     .innerJoin(users, eq(users.id, feedEntries.userId))
     .where(
       opts.before

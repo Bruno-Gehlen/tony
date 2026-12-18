@@ -21,14 +21,14 @@ export function FeedList({ entries, onPhotoError }: Props) {
             {fmtRelative(e.endedAt, now)}
           </time>
           <div className={styles.feedBody}>
-            <strong>{`${e.itemTag} · ${e.itemName}`}</strong>
+            <strong>{e.itemTag ? `${e.itemTag} · ${e.itemName}` : 'Obra'}</strong>
             <span>{e.summary}</span>
             {e.clientNote && <em>{e.clientNote}</em>}
           </div>
           {e.photos.length > 0 && (
             <div className={styles.feedThumbs}>
               {e.photos.map((ph) => (
-                <RetryImg key={ph.id} src={ph.thumbUrl} alt={`Foto de ${e.itemTag}`} onRetry={onPhotoError} />
+                <RetryImg key={ph.id} src={ph.thumbUrl} alt={e.itemTag ? `Foto de ${e.itemTag}` : 'Foto da obra'} onRetry={onPhotoError} />
               ))}
             </div>
           )}

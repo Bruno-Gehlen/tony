@@ -19,7 +19,7 @@ export function FeedPanel({ entries }: { entries: FeedItem[] }) {
             <li key={e.id}>
               <time dateTime={e.endedAt}>{fmtRelative(e.endedAt, now)}</time>
               <span>
-                <b>{e.itemName}</b> — {e.summary}
+                <b>{e.itemName ?? 'Obra'}</b> — {e.summary}
                 {e.photos.length > 0 && (
                   <>
                     {' '}

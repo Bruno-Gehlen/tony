@@ -1,0 +1,1 @@
+ALTER TABLE "feed_entries" ALTER COLUMN "item_id" DROP NOT NULL;

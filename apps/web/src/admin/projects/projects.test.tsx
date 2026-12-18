@@ -67,7 +67,7 @@ describe('painel: casca, lista e página do projeto', () => {
   beforeEach(() => mockMatchMedia(false));
   afterEach(() => mockMatchMedia(false));
 
-  it('líder vê só Projetos no menu e as abas Itens, Marcos, Pendências, Documentos', async () => {
+  it('líder vê só Projetos no menu e as abas Itens, Marcos, Pendências, Fotos, Documentos', async () => {
     projectHandlers();
     renderWithProviders(<App />, { route: '/admin/projetos/proj-0427/itens', user: leaderUser });
     const tabs = await screen.findByRole('navigation', { name: 'Abas do projeto' });
@@ -75,6 +75,7 @@ describe('painel: casca, lista e página do projeto', () => {
       'Itens e progresso',
       'Marcos',
       'Pendências do cliente',
+      'Fotos',
       'Documentos',
     ]);
     const menu = screen.getByRole('navigation', { name: 'Menu principal' });
@@ -84,7 +85,7 @@ describe('painel: casca, lista e página do projeto', () => {
     expect(screen.queryByRole('button', { name: 'Editar dados' })).not.toBeInTheDocument();
   });
 
-  it('admin vê as 7 abas na ordem de PROJECT_TABS', async () => {
+  it('admin vê as 7 abas na ordem de PROJECT_TABS, sem Modelo 3D e sem os menus de modelos', async () => {
     projectHandlers();
     renderWithProviders(<App />, { route: '/admin/projetos/proj-0427/itens', user: adminUser });
     const tabs = await screen.findByRole('navigation', { name: 'Abas do projeto' });
@@ -94,17 +95,15 @@ describe('painel: casca, lista e página do projeto', () => {
       'planejamento',
       'marcos',
       'pendencias',
+      'fotos',
       'documentos',
       'acesso',
-      'modelo',
     ]);
     const menu = screen.getByRole('navigation', { name: 'Menu principal' });
     expect(within(menu).getAllByRole('link').map((a) => a.textContent)).toEqual([
       'Projetos',
       'Clientes',
       'Usuários',
-      'Modelos 3D',
-      'Modelos de projeto',
     ]);
     expect(screen.getByRole('heading', { name: /UTM · UTM Cliente Exemplo · Projeto 0427/ })).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /Ver tela do cliente/ });
