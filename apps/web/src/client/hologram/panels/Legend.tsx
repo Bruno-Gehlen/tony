@@ -8,7 +8,7 @@ import styles from '../hud.module.css';
 /** Legenda do modo "Projeto": as cores das renderizações da fábrica. */
 const PROJECT_ROWS: { key: string; color: string; label: string }[] = [
   { key: 'lona', color: PROJECT_COLORS.lona, label: 'Esteiras' },
-  { key: 'aco', color: PROJECT_COLORS.aco, label: 'Estrutura e peneiras' },
+  { key: 'aco', color: PROJECT_COLORS.aco, label: 'Estrutura e classificadores' },
   { key: 'bege', color: PROJECT_COLORS.bege, label: 'Plataforma secundária' },
   { key: 'azul', color: PROJECT_COLORS.azul, label: 'Overbands e ciclones' },
   { key: 'laranja', color: PROJECT_COLORS.laranja, label: 'Prensas' },

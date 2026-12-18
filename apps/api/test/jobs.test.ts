@@ -163,7 +163,9 @@ describe('seed', () => {
     const list = await t.app.inject({ method: 'GET', url: '/api/projects', headers: h });
     const id = (list.json().projects as { id: string }[])[0]!.id;
     const ov = await t.app.inject({ method: 'GET', url: `/api/projects/${id}/overview`, headers: h });
-    expect(Math.round(ov.json().summary.percent)).toBe(63);
+    // UTM Orizon: só a Fabricação andou (metade do peso), a usina fica em torno de 31%.
+    expect(ov.json().project.code).toBe('ORIZON');
+    expect(Math.round(ov.json().summary.percent)).toBe(31);
   });
 
   it('recusa rodar em produção', async () => {

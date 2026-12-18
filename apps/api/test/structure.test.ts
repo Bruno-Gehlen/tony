@@ -44,14 +44,15 @@ const okBody = (p: { items: { itemId: string; stages: { stageId: string; weight:
 });
 
 describe('estrutura e planejamento', () => {
-  it('item novo de equipamento nasce com as 5 etapas do modelo', async () => {
+  it('item novo de equipamento nasce com as 4 etapas do modelo', async () => {
     const res = await newItem();
     expect(res.statusCode).toBe(201);
     const stages = await t.db.select().from(itemStages).where(eq(itemStages.itemId, res.json().item.id));
     stages.sort((a, b) => a.position - b.position);
-    expect(stages.map((s) => s.weight)).toEqual([10, 35, 5, 40, 10]);
-    expect(stages.map((s) => s.visual)).toEqual(['outline', 'outline', 'translucent', 'assembling', 'assembled']);
-    expect(stages.map((s) => s.isField)).toEqual([false, false, false, true, true]);
+    expect(stages.map((s) => s.name)).toEqual(['Fabricação', 'Transporte e mobilização', 'Montagem e instalação', 'Comissionamento e entrega']);
+    expect(stages.map((s) => s.weight)).toEqual([50, 5, 35, 10]);
+    expect(stages.map((s) => s.visual)).toEqual(['outline', 'translucent', 'assembling', 'assembled']);
+    expect(stages.map((s) => s.isField)).toEqual([false, false, true, true]);
     expect(stages.every((s) => s.percent === 0 && s.plannedStart === null && s.plannedEnd === null)).toBe(true);
   });
 

@@ -8,7 +8,7 @@ export function sortedZones(zones: readonly Zone[]): Zone[] {
   return [...zones].sort((a, b) => a.position - b.position);
 }
 
-/** Cor do modo Zona para a zona na posição `index` da lista ordenada, repetindo depois da sexta. */
+/** Cor do modo Zona para a zona na posição `index` da lista ordenada, repetindo depois da última cor da paleta. */
 export function zoneColor(index: number): string {
   return ZONE_PALETTE[index % ZONE_PALETTE.length]!;
 }

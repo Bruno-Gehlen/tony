@@ -31,12 +31,11 @@ import { LIME, PROJECT_EDGE, ZONE_PALETTE, visualParams, type VisualParams } fro
 import {
   clickTarget,
   CONTEXT_HIT,
-  declutterLabels,
   frame,
   labelsFor,
   pickTarget,
   shouldAutoSpin,
-  type LabelBox,
+  spreadLabels,
   type Scene,
   type SceneNode,
 } from './scene-model';
@@ -576,21 +575,16 @@ interface LabelView {
 }
 
 const HTML_STYLE = { pointerEvents: 'none' } as const;
-/** Espaço mínimo entre rótulos de zona empilhados (px). */
+/** Espaço mínimo entre rótulos empilhados (px). */
 const LABEL_GAP_PX = 4;
 
 /**
- * Rótulos de zona da visão geral não se sobrepõem: a cada quadro, projeta a âncora de cada um,
- * calcula o deslocamento com `declutterLabels` e o aplica pela variável `--dy` (o CSS só a usa
- * no tom `zone`; rótulos de item, usados para mirar o clique, ficam exatamente na âncora).
+ * Rótulos não se sobrepõem: os de zona na visão geral e os de item no foco de um setor (peças da
+ * mesma linha têm quase a mesma âncora). A cada quadro, projeta a âncora de cada rótulo, calcula o
+ * deslocamento com `spreadLabels` e o aplica pela variável `--dy` (o CSS só a usa nos tons `zone`
+ * e `item`; o selecionado e o do hover ficam exatamente na âncora).
  */
-function ZoneLabelDeclutter({
-  zones,
-  layer,
-}: {
-  zones: { key: string; anchor: Vec3 }[];
-  layer: RefObject<HTMLDivElement | null>;
-}) {
+function LabelDeclutter({ labels, layer }: { labels: LabelView[]; layer: RefObject<HTMLDivElement | null> }) {
   const camera = useThree((s) => s.camera);
   const size = useThree((s) => s.size);
   const v = useMemo(() => new Vector3(), []);
@@ -598,28 +592,30 @@ function ZoneLabelDeclutter({
   useFrame(() => {
     const root = layer.current;
     if (!root) return;
-    const boxes: (LabelBox & { el: HTMLElement })[] = [];
-    for (const z of zones) {
-      const dataKey = z.key.slice(z.key.indexOf(':') + 1);
-      const el = root.querySelector<HTMLElement>(`[data-tone="zone"][data-holo-label="${CSS.escape(dataKey)}"]`);
-      if (!el) continue;
-      const text = el.textContent ?? '';
-      let m = sizes.get(el);
-      if (!m || m.text !== text || m.w === 0) {
-        m = { text, w: el.offsetWidth, h: el.offsetHeight };
-        sizes.set(el, m);
-      }
-      v.set(z.anchor.x, z.anchor.y, z.anchor.z).project(camera);
-      if (v.z > 1) continue;
-      const cx = ((v.x + 1) / 2) * size.width;
-      const cy = ((1 - v.y) / 2) * size.height;
-      boxes.push({ key: z.key, x: cx - m.w / 2, y: cy - m.h / 2, w: m.w, h: m.h, el });
-    }
-    if (boxes.length === 0) return;
-    const dy = declutterLabels(boxes, LABEL_GAP_PX);
-    for (const b of boxes) {
-      const value = `${Math.round(dy.get(b.key) ?? 0)}px`;
-      if (b.el.style.getPropertyValue('--dy') !== value) b.el.style.setProperty('--dy', value);
+    const els = new Map<string, HTMLElement>();
+    const dy = spreadLabels(
+      labels,
+      (l) => {
+        const el = root.querySelector<HTMLElement>(`[data-tone="${l.tone}"][data-holo-label="${CSS.escape(l.dataKey)}"]`);
+        if (!el) return null;
+        const text = el.textContent ?? '';
+        let m = sizes.get(el);
+        if (!m || m.text !== text || m.w === 0) {
+          m = { text, w: el.offsetWidth, h: el.offsetHeight };
+          sizes.set(el, m);
+        }
+        v.set(l.anchor.x, l.anchor.y, l.anchor.z).project(camera);
+        if (v.z > 1) return null;
+        els.set(l.key, el);
+        const cx = ((v.x + 1) / 2) * size.width;
+        const cy = ((1 - v.y) / 2) * size.height;
+        return { x: cx - m.w / 2, y: cy - m.h / 2, w: m.w, h: m.h };
+      },
+      LABEL_GAP_PX,
+    );
+    for (const [key, el] of els) {
+      const value = `${Math.round(dy.get(key) ?? 0)}px`;
+      if (el.style.getPropertyValue('--dy') !== value) el.style.setProperty('--dy', value);
     }
   });
   return null;
@@ -677,7 +673,7 @@ function Labels({
 // ---------------------------------------------------------------- canvas
 
 function zoneColor(paint: PaintMode, index: number): string {
-  return paint === 'zona' ? ZONE_PALETTE[((index % 6) + 6) % 6]! : LIME;
+  return paint === 'zona' ? ZONE_PALETTE[((index % ZONE_PALETTE.length) + ZONE_PALETTE.length) % ZONE_PALETTE.length]! : LIME;
 }
 
 /** Holograma em Three.js (§6.1): o único arquivo com WebGL. */
@@ -796,7 +792,7 @@ export function HoloCanvas({ scene, paint, selected, hoveredTag, onHover, onPick
           />
         ))}
         <Labels slots={slots} labels={labels} layer={labelLayer} />
-        <ZoneLabelDeclutter zones={zoneSlots} layer={labelLayer} />
+        <LabelDeclutter labels={labels} layer={labelLayer} />
         <CameraRig selKey={selKey} hasSelection={selected !== null} target={target} offset={offset} reduced={reduced} />
         <Picker meshes={meshes} center={plant.center} nodes={scene.nodes} hoverEnabled={!mobile} onHover={onHover} onPick={onPick} />
       </Canvas>

@@ -18,11 +18,12 @@ function Kpi({ label, hero, children }: { label: string; hero?: boolean; childre
   );
 }
 
-/** Os 5 indicadores do topo do modo Dados (§6.2 item 2), direto de `overview.kpis`. */
+/** Os indicadores do topo (4 quando o projeto não tem obra civil, senão 5) do modo Dados (§6.2 item 2), direto de `overview.kpis`. */
 export function Kpis({ kpis }: { kpis: KpiData }) {
   const { progress, delivery, equipment, civil, pendings } = kpis;
+  const hasCivil = civil.percent !== null;
   return (
-    <section aria-label="Indicadores" className={styles.kpis}>
+    <section aria-label="Indicadores" className={hasCivil ? styles.kpis : `${styles.kpis} ${styles.kpisFour}`}>
       <Kpi label="Progresso geral" hero>
         <div className={styles.kpiRow}>
           <div>
@@ -46,18 +47,20 @@ export function Kpis({ kpis }: { kpis: KpiData }) {
         <div className={styles.kpiValue}>
           {equipment.assembled} <small>de {equipment.total}</small>
         </div>
-        <div className={styles.kpiSub}>{`${equipment.assembling} em montagem · ${equipment.inTransit} a caminho`}</div>
+        <div className={styles.kpiSub}>{`${equipment.assembling} em montagem · ${equipment.inTransit} fabricados`}</div>
       </Kpi>
-      <Kpi label="Obra civil · galpão">
-        <div className={styles.kpiValue}>{fmtPct(civil.percent)}</div>
-        {civil.remaining.length > 0 && (
-          <ul className={styles.kpiList}>
-            {civil.remaining.slice(0, 3).map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-        )}
-      </Kpi>
+      {hasCivil && (
+        <Kpi label="Obra civil · galpão">
+          <div className={styles.kpiValue}>{fmtPct(civil.percent)}</div>
+          {civil.remaining.length > 0 && (
+            <ul className={styles.kpiList}>
+              {civil.remaining.slice(0, 3).map((r) => (
+                <li key={r}>{r}</li>
+              ))}
+            </ul>
+          )}
+        </Kpi>
+      )}
       <Kpi label="Pendências do cliente">
         <div className={styles.kpiValue}>{pendings.open}</div>
         <div className={styles.kpiSub}>

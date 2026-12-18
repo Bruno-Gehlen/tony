@@ -280,6 +280,32 @@ export function declutterLabels(boxes: readonly LabelBox[], gap: number): Map<st
   return out;
 }
 
+/**
+ * Tons de rótulo que se espalham na tela para não se sobreporem: os de zona (visão geral) e os
+ * de item (foco num setor, onde peças da mesma linha têm quase a mesma âncora). O selecionado e o
+ * do hover ficam na âncora.
+ */
+export const SPREAD_TONES: ReadonlySet<string> = new Set(['zone', 'item']);
+
+/**
+ * Espalha os rótulos de `SPREAD_TONES` com `declutterLabels`. `place` dá a caixa do rótulo na tela
+ * (canto superior esquerdo e tamanho, em px) ou `null` quando ele não aparece (atrás da câmera).
+ * Devolve o deslocamento vertical (px, ≤ 0) de cada rótulo espalhado pela `key`.
+ */
+export function spreadLabels<L extends { key: string; tone: string }>(
+  labels: readonly L[],
+  place: (label: L) => Omit<LabelBox, 'key'> | null,
+  gap: number,
+): Map<string, number> {
+  const boxes: LabelBox[] = [];
+  for (const label of labels) {
+    if (!SPREAD_TONES.has(label.tone)) continue;
+    const box = place(label);
+    if (box) boxes.push({ key: label.key, ...box });
+  }
+  return declutterLabels(boxes, gap);
+}
+
 /** Tempo parado antes do giro automático da visão geral. */
 export const IDLE_BEFORE_SPIN_MS = 5000;
 

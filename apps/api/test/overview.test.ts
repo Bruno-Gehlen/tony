@@ -1,4 +1,5 @@
 import { displayPercent } from '@tony/shared';
+import { FIXTURE_PROJECT } from '@tony/shared/fixture';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { itemStages, projects } from '../src/db/schema.js';
@@ -15,7 +16,7 @@ beforeEach(async () => {
   w = await seedWorld(t.db);
   // o mundo de teste já usa o código 0427; o projeto de demonstração entra com o código original
   await t.db.update(projects).set({ code: 'A-0427' }).where(eq(projects.id, w.projectA.id));
-  demo = await seedDemoProject(t.db, { accessOrgIds: [w.clientA.id], leaderIds: [w.leader.id] });
+  demo = await seedDemoProject(t.db, { accessOrgIds: [w.clientA.id], leaderIds: [w.leader.id] }, FIXTURE_PROJECT);
 });
 afterEach(async () => {
   await t?.close();

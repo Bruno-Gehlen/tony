@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { FIXTURE_PROJECT } from '@tony/shared/fixture';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { itemStages, projects } from '../src/db/schema.js';
@@ -14,7 +15,7 @@ beforeEach(async () => {
   t = await createTestContext();
   w = await seedWorld(t.db);
   await t.db.update(projects).set({ code: 'A-0427' }).where(eq(projects.id, w.projectA.id));
-  demo = await seedDemoProject(t.db, { accessOrgIds: [w.clientA.id], leaderIds: [w.leader.id] });
+  demo = await seedDemoProject(t.db, { accessOrgIds: [w.clientA.id], leaderIds: [w.leader.id] }, FIXTURE_PROJECT);
 });
 afterEach(async () => {
   await t?.close();

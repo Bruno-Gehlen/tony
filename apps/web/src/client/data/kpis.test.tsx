@@ -27,7 +27,7 @@ describe('Kpis', () => {
 
     const equipment = card('Equipamentos montados');
     expect(equipment).toHaveTextContent('3 de 12');
-    expect(equipment).toHaveTextContent('2 em montagem · 4 a caminho');
+    expect(equipment).toHaveTextContent('2 em montagem · 4 fabricados');
 
     const civil = card('Obra civil · galpão');
     expect(civil).toHaveTextContent('40%');
@@ -58,8 +58,17 @@ describe('Kpis', () => {
     expect(card('Progresso geral')).not.toHaveTextContent('p.p.');
     expect(card('Entrega prevista')).not.toHaveTextContent(/\d{2}\/\d{2}\/\d{4}/);
     expect(card('Entrega prevista')).toHaveTextContent('—');
-    expect(card('Obra civil · galpão')).toHaveTextContent('—');
+    expect(screen.queryByRole('group', { name: 'Obra civil · galpão' })).toBeNull();
     expect(container.querySelector('svg')).toBeNull();
     expect(container.innerHTML).not.toContain('NaN');
+  });
+
+  it('sem obra civil (percent nulo) o cartão não é renderizado; com número, aparece', () => {
+    const { rerender } = render(<Kpis kpis={{ ...overviewFixture.kpis, civil: { percent: null, remaining: [] } }} />);
+    expect(screen.queryByRole('group', { name: 'Obra civil · galpão' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Indicadores' }).className).toMatch(/kpisFour/);
+    rerender(<Kpis kpis={{ ...overviewFixture.kpis, civil: { percent: 0, remaining: [] } }} />);
+    expect(card('Obra civil · galpão')).toHaveTextContent('0%');
+    expect(screen.getByRole('region', { name: 'Indicadores' }).className).not.toMatch(/kpisFour/);
   });
 });

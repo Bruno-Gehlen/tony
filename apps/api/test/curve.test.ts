@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEMO_PROJECT, demoItemCalc, summarizeProject } from '@tony/shared';
+import { demoItemCalc, summarizeProject } from '@tony/shared';
+import { FIXTURE_PROJECT } from '@tony/shared/fixture';
 import { curvePoints, MAX_CURVE_POINTS } from '../src/services/curve.js';
 import { eq } from 'drizzle-orm';
 import { progressSnapshots, projects } from '../src/db/schema.js';
@@ -15,7 +16,7 @@ beforeEach(async () => {
   t = await createTestContext();
   w = await seedWorld(t.db);
   await t.db.update(projects).set({ code: 'A-0427' }).where(eq(projects.id, w.projectA.id));
-  demo = await seedDemoProject(t.db, { accessOrgIds: [w.clientA.id], leaderIds: [w.leader.id] });
+  demo = await seedDemoProject(t.db, { accessOrgIds: [w.clientA.id], leaderIds: [w.leader.id] }, FIXTURE_PROJECT);
 });
 afterEach(async () => {
   await t?.close();
@@ -36,8 +37,8 @@ const curve = async () => {
 describe('curva', () => {
   it('previsão muito distante não gera milhares de pontos', () => {
     const input = {
-      items: DEMO_PROJECT.items.map(demoItemCalc),
-      zones: DEMO_PROJECT.zones.map((z) => ({ id: z.code })),
+      items: FIXTURE_PROJECT.items.map(demoItemCalc),
+      zones: FIXTURE_PROJECT.zones.map((z) => ({ id: z.code })),
       finalMilestoneDate: '2100-12-31',
       contractDelivery: '2027-03-15',
       today: '2026-12-13',

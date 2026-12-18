@@ -59,6 +59,7 @@ export async function loadProjectCalc(
 
 function toStageCalc(s: typeof itemStages.$inferSelect): StageCalc {
   return {
+    name: s.name,
     weight: s.weight,
     percent: s.percent,
     plannedStart: s.plannedStart,

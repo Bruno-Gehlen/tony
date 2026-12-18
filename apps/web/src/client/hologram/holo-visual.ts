@@ -30,7 +30,7 @@ const PROJECT_CONTEXT_OPACITY = 0.42;
 /** Arestas no modo "Projeto": a cor da peça puxada para este tom claro, legível sobre o fundo escuro. */
 export const PROJECT_EDGE = '#e6ede8';
 
-export const ZONE_PALETTE = ['#b9c6be', '#5aa8e8', '#9d84ea', '#45d3c0', '#e3b33a', '#e0735a'] as const;
+export const ZONE_PALETTE = ['#b9c6be', '#5aa8e8', '#9d84ea', '#45d3c0', '#e3b33a', '#e0735a', '#e58fb5', '#8cc66a'] as const;
 
 type Base = Omit<VisualParams, 'color' | 'project'>;
 
@@ -68,7 +68,7 @@ export function visualParams(
   let color = LIME;
   if (v === 'context') color = CONTEXT_COLOR;
   else if (paint === 'status') color = STATUS_COLOR[v];
-  else if (paint === 'zona') color = ZONE_PALETTE[((zoneIndex % 6) + 6) % 6]!;
+  else if (paint === 'zona') color = ZONE_PALETTE[((zoneIndex % ZONE_PALETTE.length) + ZONE_PALETTE.length) % ZONE_PALETTE.length]!;
 
   let { fill, edge } = base;
   if (state.hovered) {

@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 const PASSWORD = 'demo-tony-1234';
-const STAGE = 'Montagem em campo';
+const STAGE = 'Montagem e instalação';
 const STAGE_NUMBER = `Progresso de ${STAGE} (número)`;
 
 async function login(page: Page, email: string) {
@@ -19,9 +19,9 @@ async function newSession(browser: Browser, email: string): Promise<{ context: B
   return { context, page };
 }
 
-/** Abre o projeto 0427 pela lista e devolve o id (da URL). */
+/** Abre o projeto ORIZON pela lista e devolve o id (da URL). */
 async function openProject(page: Page): Promise<string> {
-  await page.getByRole('row', { name: /0427/ }).getByRole('link').click();
+  await page.getByRole('row', { name: /ORIZON/ }).getByRole('link').click();
   await expect(page).toHaveURL(/\/admin\/projetos\/[^/]+\/itens/);
   return /\/admin\/projetos\/([^/]+)\//.exec(page.url())![1]!;
 }
@@ -37,20 +37,20 @@ async function setStage(page: Page, value: number) {
 
 test.describe.configure({ mode: 'serial' });
 
-test('líder muda a etapa de 60 para 75, salva e o valor persiste após recarregar', async ({ browser }) => {
+test('líder muda a etapa de 0 para 20, salva e o valor persiste após recarregar', async ({ browser }) => {
   const { context, page } = await newSession(browser, 'lider@demo.local');
   await openProject(page);
-  await openItem(page, 'CT-01');
-  await expect(page.getByLabel(STAGE_NUMBER)).toHaveValue('60');
-  await expect(page.getByLabel('Total do item')).toHaveText('74%');
+  await openItem(page, 'CB-01');
+  await expect(page.getByLabel(STAGE_NUMBER)).toHaveValue('0');
+  await expect(page.getByLabel('Total do item')).toHaveText('35%');
 
-  await setStage(page, 75);
+  await setStage(page, 20);
   await expect(page.getByRole('status').filter({ hasText: 'Salvo' }).first()).toBeVisible();
-  await expect(page.getByLabel('Total do item')).toHaveText('80%');
+  await expect(page.getByLabel('Total do item')).toHaveText('42%');
 
   await page.reload();
-  await expect(page.getByLabel(STAGE_NUMBER)).toHaveValue('75');
-  await expect(page.getByLabel('Total do item')).toHaveText('80%');
+  await expect(page.getByLabel(STAGE_NUMBER)).toHaveValue('20');
+  await expect(page.getByLabel('Total do item')).toHaveText('42%');
   await context.close();
 });
 
@@ -60,14 +60,14 @@ test('tempo real: a mudança numa aba aparece na outra sem recarregar', async ({
   await openProject(a.page);
   await openProject(b.page);
 
-  const rowB = b.page.getByRole('row', { name: /CT-01/ });
-  await expect(rowB).toContainText('80%');
+  const rowB = b.page.getByRole('row', { name: /CB-01/ });
+  await expect(rowB).toContainText('42%');
 
-  await openItem(a.page, 'CT-01');
-  await setStage(a.page, 85);
+  await openItem(a.page, 'CB-01');
+  await setStage(a.page, 40);
   await expect(a.page.getByRole('status').filter({ hasText: 'Salvo' }).first()).toBeVisible();
   const total = (await a.page.getByLabel('Total do item').textContent())!.trim();
-  expect(total).not.toBe('80%');
+  expect(total).not.toBe('42%');
 
   await expect(rowB).toContainText(total, { timeout: 5_000 });
   await a.context.close();
@@ -77,14 +77,14 @@ test('tempo real: a mudança numa aba aparece na outra sem recarregar', async ({
 test('desfazer devolve a etapa ao valor anterior', async ({ browser }) => {
   const { context, page } = await newSession(browser, 'lider@demo.local');
   await openProject(page);
-  await openItem(page, 'CT-01');
-  await expect(page.getByLabel(STAGE_NUMBER)).toHaveValue('85');
+  await openItem(page, 'CB-01');
+  await expect(page.getByLabel(STAGE_NUMBER)).toHaveValue('40');
 
-  await setStage(page, 90);
+  await setStage(page, 60);
   const toast = page.getByRole('status').filter({ hasText: 'Salvo' }).filter({ has: page.getByRole('button', { name: 'Desfazer' }) });
   await toast.getByRole('button', { name: 'Desfazer' }).click();
 
-  await expect(page.getByLabel(STAGE_NUMBER)).toHaveValue('85');
+  await expect(page.getByLabel(STAGE_NUMBER)).toHaveValue('40');
   await context.close();
 });
 

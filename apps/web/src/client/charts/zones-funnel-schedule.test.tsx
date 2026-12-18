@@ -55,6 +55,28 @@ describe('ZoneGauges', () => {
 });
 
 describe('StageFunnel', () => {
+  it('a rampa de cores acompanha o número de barras: a primeira é a mais escura e Concluído a mais clara', () => {
+    const mk = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({ label: i === n - 1 ? 'Concluído' : `E${i}`, count: 1, itemIds: [] as string[] }));
+    const colors = (n: number) => {
+      const { container, unmount } = render(<StageFunnel stages={mk(n)} items={[]} />);
+      const out = Array.from(container.querySelectorAll<HTMLElement>('[class*="funnelBar"]')).map((b) => b.style.background);
+      unmount();
+      return out;
+    };
+    const five = colors(5);
+    const six = colors(6);
+    expect(five).toHaveLength(5);
+    expect(five.at(-1)).toBe(six.at(-1));
+    expect(five[0]).toBe(six[0]);
+    expect(new Set(five).size).toBe(5);
+  });
+
+  it('sem barras mostra "Nenhum equipamento cadastrado."', () => {
+    render(<StageFunnel stages={[]} items={[]} />);
+    expect(screen.getByText('Nenhum equipamento cadastrado.')).toBeInTheDocument();
+  });
+
   it('clicar na barra Montagem lista os itens dela; clicar de novo esconde', () => {
     render(<StageFunnel stages={overviewFixture.stageFunnel} items={overviewFixture.items} />);
     const bar = screen.getByRole('button', { name: /Montagem em campo/ });

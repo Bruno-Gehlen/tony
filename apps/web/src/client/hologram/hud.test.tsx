@@ -9,6 +9,10 @@ import { FakeEventSource } from '../../../test/setup';
 import type { HoloCanvasProps } from './HoloCanvas';
 
 vi.mock('../../lib/webgl', () => ({ hasWebGL2: () => true }));
+// As fixtures são da usina antiga (CT-01): o modelo 3D ganha peças com essas tags.
+vi.mock('@tony/demo-model', async (importOriginal) =>
+  (await import('../../../test/legacy-plant')).withLegacyPlant(await importOriginal()),
+);
 
 // Dublê do canvas: botões que fazem o que o clique, o hover e a perda de contexto fariam.
 vi.mock('./HoloCanvas', async () => {

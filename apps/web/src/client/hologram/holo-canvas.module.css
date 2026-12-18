@@ -34,5 +34,7 @@
 .label b { font-size: 12px; font-weight: 700; color: var(--c); }
 .label[data-tone='selected'] { border-color: var(--c); box-shadow: 0 0 10px color-mix(in srgb, var(--c) 35%, transparent); }
 .label[data-tone='hover'] span { text-transform: none; letter-spacing: 0.02em; }
-/* Visão geral: rótulos de zona empilhados sem sobreposição (`--dy` vem do HoloCanvas a cada quadro). */
-.label[data-tone='zone'] { transform: translateY(var(--dy, 0px)); }
+/* Rótulos de zona (visão geral) e de item (foco num setor) empilhados sem sobreposição
+   (`--dy` vem do HoloCanvas a cada quadro); o selecionado e o do hover ficam na âncora. */
+.label[data-tone='zone'],
+.label[data-tone='item'] { transform: translateY(var(--dy, 0px)); }

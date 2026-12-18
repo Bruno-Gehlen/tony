@@ -5,8 +5,13 @@ import styles from '../client.module.css';
 type Stage = OverviewResponse['stageFunnel'][number];
 type Item = OverviewResponse['items'][number];
 
-/** Escala ordinal de etapas (§6.6), Projeto → Concluído. */
+/** Escala ordinal de etapas (§6.6): da primeira etapa (escura) a Concluído (clara), esticada ao número de barras. */
 const STAGE_COLORS = ['#586d03', '#70890b', '#88a714', '#a2c51d', '#bce426', '#d0fd20'];
+
+function stageColor(i: number, total: number): string {
+  const last = STAGE_COLORS.length - 1;
+  return STAGE_COLORS[total <= 1 ? last : Math.round((i * last) / (total - 1))]!;
+}
 
 /** Equipamentos por etapa (§6.2 item 6): cada barra abre a lista dos itens dela. */
 export function StageFunnel({ stages, items }: { stages: Stage[]; items: Item[] }) {
@@ -37,7 +42,7 @@ export function StageFunnel({ stages, items }: { stages: Stage[]; items: Item[] 
                 {s.count > 0 && (
                   <span
                     className={styles.funnelBar}
-                    style={{ width: `${(s.count / max) * 85}%`, background: STAGE_COLORS[Math.min(i, STAGE_COLORS.length - 1)] }}
+                    style={{ width: `${(s.count / max) * 85}%`, background: stageColor(i, stages.length) }}
                   />
                 )}
                 <span className={styles.funnelValue}>
