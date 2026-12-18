@@ -119,7 +119,7 @@ const ORIZON_GROUPS: OrizonGroup[] = [
   { zone: 'Z4', prefix: 'GL', nums: [2, 3], name: 'Guarda-corpo mezanino leve', status: 'C C C C X X X X X' },
   { zone: 'Z5', prefix: 'SM', nums: N3, name: 'Separador magnético', status: 'C C C C C C C C C' },
   { zone: 'Z5', prefix: 'ES', nums: N3, name: 'Estrutura separador magnético', status: 'A N N N X X X X X' },
-  { zone: 'Z5', prefix: 'SA', nums: [], name: 'Separador de alumínio', status: 'C C C C C C C C C' },
+  { zone: 'Z5', prefix: 'SA', nums: [], name: 'Separador de alumínio', status: 'C C C C C C C C C', model: false },
   { zone: 'Z6', prefix: 'TF', nums: N3, name: 'Tubulação sucção filme', status: 'C C C N X X X X X' },
   { zone: 'Z6', prefix: 'VF', nums: N4, name: 'Ventilador sucção plástico filme', status: 'C C C C C X C C C', model: false },
   { zone: 'Z6', prefix: 'VS', nums: N3, name: 'Ventilador de sucção', status: 'C C C C C X C C C' },

@@ -314,19 +314,6 @@ function estruturaOverband(z: number): Geo {
   );
 }
 
-/**
- * Separador de alumínio (correntes parasitas): esteira curta com o rotor sob a capa azul na cabeça e a
- * calha divisora, no piso ao lado das saídas de pesados dos classificadores.
- */
-function separadorAluminio(): Geo {
-  const z = 14.0;
-  return merge(
-    belt(v(59.6, 0.9, z), v(64.0, 1.4, z), 1.2),
-    tint(C.azul, solid(box(63.5, 0.75, z - 0.68, 65.0, 2.0, z + 0.68))),
-    tint(C.aco, solid(openBox(65.0, 0, z - 0.8, 66.0, 1.1, z + 0.8), openBox(66.0, 0, z - 0.8, 67.0, 0.8, z + 0.8))),
-  );
-}
-
 // ---------------------------------------------------------------- Z6 · aspiração de filmes
 
 /** Ventilador de sucção ao lado do overband da linha (puxa o ar do classificador). */
@@ -610,7 +597,6 @@ export const DEMO_PLANT: readonly DemoNode[] = [
   ...perLine('GL', 'Guarda-corpo mezanino leve', 'Z4', C.amarelo, guardaCorpoLeves),
   ...perLine('SM', 'Separador magnético', 'Z5', C.azul, overband),
   ...perLine('ES', 'Estrutura separador magnético', 'Z5', C.aco, estruturaOverband),
-  node('SA-01', 'Separador de alumínio', 'Z5', C.azul, separadorAluminio()),
   ...perLine('TF', 'Tubulação sucção filme', 'Z6', C.aco, dutosAspiracao),
   ...perLine('VS', 'Ventilador de sucção', 'Z6', C.azul, ventilador),
   node('SC-01', 'Separador ciclone', 'Z6', C.azul, ciclones()),

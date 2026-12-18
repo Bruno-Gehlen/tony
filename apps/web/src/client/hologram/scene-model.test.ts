@@ -40,16 +40,17 @@ function demoOverview(): OverviewResponse {
 const noModelIds = DEMO_NO_MODEL_TAGS.map((t) => `item-${t.toLowerCase()}`);
 
 describe('buildScene', () => {
-  it('liga os 50 nós da demonstração aos 50 itens com forma de demoOverview() pela tag; a ambientação vira context', () => {
+  it('liga os 49 nós da demonstração aos 49 itens com forma de demoOverview() pela tag; a ambientação vira context', () => {
     const scene = buildScene(DEMO_PLANT, demoOverview());
     const tracked = scene.nodes.filter((n) => !n.tag.startsWith(CONTEXT_TAG_PREFIX));
     const context = scene.nodes.filter((n) => n.tag.startsWith(CONTEXT_TAG_PREFIX));
-    expect(tracked).toHaveLength(50);
+    expect(tracked).toHaveLength(49);
     expect(tracked.every((n) => n.itemId !== null && n.visual !== 'context')).toBe(true);
     expect(context.length).toBeGreaterThan(0);
     expect(context.every((n) => n.itemId === null && n.visual === 'context')).toBe(true);
-    // As 33 peças sem forma no 3D, na ordem dos itens.
-    expect(scene.itemsWithoutNode).toHaveLength(33);
+    // As 34 peças sem forma no 3D, na ordem dos itens.
+    expect(scene.itemsWithoutNode).toHaveLength(34);
+    expect(scene.itemsWithoutNode).toContain('item-sa-01');
     expect(scene.itemsWithoutNode).toEqual(noModelIds);
     const cb = scene.nodes.find((n) => n.tag === 'CB-01')!;
     expect(cb.itemId).toBe('item-cb-01');

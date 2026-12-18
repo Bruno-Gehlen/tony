@@ -9,15 +9,16 @@ const YELLOW = '#efcd27';
 
 describe('DEMO_PLANT', () => {
   it('tem um nó por item da demonstração com forma no 3D, na ordem dos itens, com a mesma tag, nome e zona', () => {
-    expect(tracked).toHaveLength(50);
+    expect(tracked).toHaveLength(49);
     expect(tracked.map((n) => n.tag)).toEqual(modeled.map((i) => i.tag));
     expect(tracked.map((n) => n.zoneCode)).toEqual(modeled.map((i) => i.zone));
     expect(tracked.map((n) => n.name)).toEqual(modeled.map((i) => i.name));
   });
 
-  it('as peças sem forma no 3D não têm nó', () => {
+  it('as peças sem forma no 3D não têm nó (os documentos não dão forma ao separador de alumínio)', () => {
     const tags = new Set(DEMO_PLANT.map((n) => n.tag));
     for (const t of DEMO_NO_MODEL_TAGS) expect(tags.has(t), t).toBe(false);
+    expect(tags.has('SA-01')).toBe(false);
   });
 
   it('a ambientação fica nos setores do projeto', () => {

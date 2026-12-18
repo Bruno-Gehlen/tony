@@ -208,14 +208,14 @@ describe('DEMO_PROJECT (UTM Orizon)', () => {
     ]);
   });
 
-  it('DEMO_NO_MODEL_TAGS: as 33 peças sem forma no 3D, na ordem dos itens', () => {
+  it('DEMO_NO_MODEL_TAGS: as 34 peças sem forma no 3D (o separador de alumínio entre elas), na ordem dos itens', () => {
     const spec = [
-      'BC-01', 'MS-01', 'MS-02', 'MS-03', 'TH-01', 'TH-02', 'TH-03', 'TP-01', 'TP-02', 'TP-03',
+      'BC-01', 'MS-01', 'MS-02', 'MS-03', 'SA-01', 'TH-01', 'TH-02', 'TH-03', 'TP-01', 'TP-02', 'TP-03',
       'PP-01', 'PP-02', 'PP-03', 'VF-01', 'VF-02', 'VF-03', 'VF-04', 'VI-01', 'VI-02', 'VI-03',
       'VD-01', 'VD-02', 'VD-03', 'VP-01', 'PV-01', 'TO-01', 'TO-02', 'TO-03', 'OS-01', 'TX-01',
       'CV-01', 'PN-01', 'IE-01',
     ];
-    expect(DEMO_NO_MODEL_TAGS).toHaveLength(33);
+    expect(DEMO_NO_MODEL_TAGS).toHaveLength(34);
     expect([...DEMO_NO_MODEL_TAGS].sort()).toEqual([...spec].sort());
     const order = P.items.map((i) => i.tag);
     expect(DEMO_NO_MODEL_TAGS).toEqual(order.filter((t) => spec.includes(t)));
