@@ -61,6 +61,7 @@
 .actionLink { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line2); color: var(--text); text-decoration: none; font-weight: 600; white-space: nowrap; }
 .actionLink:hover { border-color: var(--lime); }
 .kpis { display: grid; grid-template-columns: 1.25fr repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+.kpisFour { grid-template-columns: 1.25fr repeat(3, 1fr); }
 .kpi { min-width: 0; padding: 18px; background: var(--card); border: 1px solid var(--line); border-radius: 11px; }
 .kpi .label { margin-bottom: 8px; }
 .kpiHero { border-left: 3px solid var(--lime); }

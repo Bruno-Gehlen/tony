@@ -66,7 +66,9 @@ describe('Kpis', () => {
   it('sem obra civil (percent nulo) o cartão não é renderizado; com número, aparece', () => {
     const { rerender } = render(<Kpis kpis={{ ...overviewFixture.kpis, civil: { percent: null, remaining: [] } }} />);
     expect(screen.queryByRole('group', { name: 'Obra civil · galpão' })).toBeNull();
+    expect(screen.getByRole('region', { name: 'Indicadores' }).className).toMatch(/kpisFour/);
     rerender(<Kpis kpis={{ ...overviewFixture.kpis, civil: { percent: 0, remaining: [] } }} />);
     expect(card('Obra civil · galpão')).toHaveTextContent('0%');
+    expect(screen.getByRole('region', { name: 'Indicadores' }).className).not.toMatch(/kpisFour/);
   });
 });
