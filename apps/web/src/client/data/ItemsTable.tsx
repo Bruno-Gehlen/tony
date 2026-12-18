@@ -19,6 +19,9 @@ export interface ItemsTableProps {
   onOpen(item: OverviewItem): void;
   /** Tags de itens sem peça no modelo 3D: sem "◈ Ver", com a nota "sem peça no modelo 3D". */
   withoutNode?: ReadonlySet<string>;
+  /** Filtro de zona controlado de fora (o cronograma escolhe o setor); sem ele, a tabela guarda o próprio. */
+  zoneFilter?: string;
+  onZoneFilterChange?(zoneId: string): void;
 }
 
 const NO_TAGS: ReadonlySet<string> = new Set();
@@ -48,10 +51,21 @@ function cmpNullable<T extends string | number>(a: T | null, b: T | null, dir: n
 }
 
 /** Tabela de todos os itens (§6.2 item 8): busca, filtros e ordenação; no celular, cartões. */
-export function ItemsTable({ items, zones, highlightTag, hologramAvailable, onOpen, withoutNode = NO_TAGS }: ItemsTableProps) {
+export function ItemsTable({
+  items,
+  zones,
+  highlightTag,
+  hologramAvailable,
+  onOpen,
+  withoutNode = NO_TAGS,
+  zoneFilter,
+  onZoneFilterChange,
+}: ItemsTableProps) {
   const isMobile = useIsMobile();
   const [query, setQuery] = useState('');
-  const [zoneId, setZoneId] = useState('');
+  const [ownZoneId, setOwnZoneId] = useState('');
+  const zoneId = zoneFilter ?? ownZoneId;
+  const setZoneId = onZoneFilterChange ?? setOwnZoneId;
   const [situation, setSituation] = useState<SituationFilter>('all');
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: 'zone', dir: 1 });
   const hostRef = useRef<HTMLDivElement>(null);

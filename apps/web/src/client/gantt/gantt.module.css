@@ -1,0 +1,60 @@
+.empty { color: var(--muted); }
+.scroller { --gantt-grid: rgba(255, 255, 255, 0.07); overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.scroller:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
+.table { border-collapse: separate; border-spacing: 0; min-width: 100%; font-size: 13px; }
+.table th, .table td { padding: 0 10px; height: 36px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; background: var(--card); }
+.table thead th { height: 40px; font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: var(--label-spacing); position: sticky; top: 0; z-index: 2; }
+/* Colunas da esquerda ficam paradas enquanto a régua rola. */
+.nameCell { position: sticky; left: 0; z-index: 1; min-width: 300px; max-width: 360px; white-space: normal !important; }
+.table thead .nameCell { z-index: 3; }
+.num { text-align: right !important; font-family: var(--font-mono); min-width: 120px; }
+.narrow { display: none; }
+.date { font-family: var(--font-mono); min-width: 96px; }
+.dateKind { display: block; font-family: var(--font-sans); font-size: 11px; color: var(--muted); line-height: 1; }
+.trackCell { padding: 0 !important; }
+.groupRow th, .groupRow td { background: var(--bg2); font-weight: 600; }
+.groupTitle { text-transform: uppercase; letter-spacing: var(--label-spacing); font-size: 12px; }
+.toggle { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; text-align: left; }
+.count { white-space: nowrap; margin-left: 8px; font-size: 11px; font-weight: 400; color: var(--muted); }
+.zoneRow .nameCell { padding-left: 28px; }
+.zoneLink { padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; text-align: left; text-decoration: underline; text-decoration-color: var(--line2); text-underline-offset: 3px; }
+.zoneLink:hover { color: var(--lime); }
+.zoneLabel { color: var(--text); }
+.late, .attention { margin-left: 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.late { color: #fbb315; }
+.attention { color: #e3b33a; }
+.track { position: relative; height: 36px; }
+.planned, .plannedGroup, .done, .over { position: absolute; top: 11px; height: 14px; border-radius: 3px; }
+.planned { background: rgba(196, 236, 84, 0.22); }
+.plannedGroup { background: rgba(196, 236, 84, 0.3); top: 10px; height: 16px; }
+.done { background: var(--lime); opacity: 0.85; }
+.over { background: #fbb315; opacity: 0.85; border-radius: 0 3px 3px 0; }
+.today { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #e0473a; z-index: 1; }
+.months { position: relative; height: 40px; }
+.months > span { position: absolute; top: 0; height: 40px; display: flex; align-items: center; padding-left: 6px; border-left: 1px solid var(--line); box-sizing: border-box; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.months > .todayLabel { width: auto; padding: 0 4px; border: 0; transform: translateX(-50%); top: auto; bottom: 0; height: 14px; font-size: 10px; color: #fff; background: #e0473a; border-radius: 3px; }
+.milestone, .milestoneDone, .milestoneRisk { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: 16px; line-height: 1; z-index: 1; }
+.milestone { color: var(--text); }
+.milestoneDone { color: var(--lime); }
+.milestoneRisk { color: #fbb315; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.swDone, .swPlanned, .swOver, .swToday { display: inline-block; width: 18px; height: 10px; border-radius: 2px; }
+.swDone { background: var(--lime); opacity: 0.85; }
+.swPlanned { background: rgba(196, 236, 84, 0.3); }
+.swOver { background: #fbb315; }
+.swToday { width: 2px; height: 14px; background: #e0473a; }
+.swMilestone { color: var(--text); }
+@media (max-width: 720px) {
+  /* Celular: só o nome fica parado; as datas saem da tabela (continuam na barra e nos marcos). */
+  .nameCell { width: 150px; min-width: 150px; max-width: 150px; box-sizing: border-box; font-size: 12px; }
+  .zoneRow .nameCell { padding-left: 16px; }
+  /* O % também fica parado, logo depois do nome. */
+  .num { position: sticky; left: 150px; z-index: 1; width: 52px; min-width: 52px; box-sizing: border-box; padding: 0 8px !important; }
+  .table thead .num { z-index: 3; }
+  .wide { display: none; }
+  .narrow { display: inline; }
+  .date { display: none; }
+  .count { display: block; margin-left: 0; }
+}
+.milestoneBefore { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: 11px; color: var(--lime); white-space: nowrap; }
