@@ -52,6 +52,8 @@ export function PhotosSection({ projectId, itemId }: Props) {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [rejected, setRejected] = useState<{ id: number; name: string; message: string }[]>([]);
   const [viewing, setViewing] = useState<PhotoDto | null>(null);
+  const [editCaption, setEditCaption] = useState('');
+  const [editOrigin, setEditOrigin] = useState<Origin>('site');
   const [deleting, setDeleting] = useState<PhotoDto | null>(null);
   const [dragging, setDragging] = useState(false);
   const ref = useRef<Entry[]>([]);
@@ -171,6 +173,23 @@ export function PhotosSection({ projectId, itemId }: Props) {
     },
   });
 
+  const openPhoto = (p: PhotoDto) => {
+    setViewing(p);
+    setEditCaption(p.caption ?? '');
+    setEditOrigin(p.origin ?? 'site');
+  };
+
+  const save = useMutation({
+    mutationFn: (p: PhotoDto) =>
+      api(`/api/photos/${p.id}`, { method: 'PATCH', body: { caption: editCaption.trim(), origin: editOrigin } }),
+    onSuccess: () => {
+      setViewing(null);
+      refreshPhotos();
+      toast.show({ text: 'Foto atualizada.' });
+    },
+    onError: (e) => toast.show({ text: e instanceof ApiError ? e.message : 'Não foi possível salvar a foto.', tone: 'error' }),
+  });
+
   const del = useMutation({
     mutationFn: (id: string) => api(`/api/photos/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
@@ -273,7 +292,7 @@ export function PhotosSection({ projectId, itemId }: Props) {
         <ul className={styles.thumbs} aria-label={itemId ? 'Fotos do item' : 'Fotos do projeto'}>
           {photos.data.photos.map((p) => (
             <li key={p.id}>
-              <button type="button" className={styles.thumb} aria-label={`Abrir foto${p.caption ? `: ${p.caption}` : ''}`} onClick={() => setViewing(p)}>
+              <button type="button" className={styles.thumb} aria-label={`Abrir foto${p.caption ? `: ${p.caption}` : ''}`} onClick={() => openPhoto(p)}>
                 <img src={p.thumbUrl} alt={p.caption ?? 'Foto do item'} loading="lazy" />
               </button>
             </li>
@@ -284,11 +303,32 @@ export function PhotosSection({ projectId, itemId }: Props) {
       {viewing && (
         <Dialog title="Foto" onClose={() => setViewing(null)}>
           <img className={styles.photoLarge} src={viewing.mediumUrl} alt={viewing.caption ?? 'Foto do item'} />
-          {viewing.caption && <p>{viewing.caption}</p>}
-          <p className={styles.hint}>{viewing.origin === 'factory' ? 'Fábrica' : viewing.origin === 'site' ? 'Obra' : ''}</p>
+          <div className={styles.photoMeta}>
+            <div role="group" aria-label="Origem da foto" className={styles.originGroup}>
+              {(['site', 'factory'] as const).map((o) => (
+                <button key={o} type="button" aria-pressed={editOrigin === o} onClick={() => setEditOrigin(o)}>
+                  {o === 'site' ? 'Obra' : 'Fábrica'}
+                </button>
+              ))}
+            </div>
+            <input
+              className={styles.input}
+              aria-label="Legenda da foto"
+              placeholder="Legenda (opcional)"
+              maxLength={500}
+              value={editCaption}
+              onChange={(e) => setEditCaption(e.target.value)}
+            />
+          </div>
           <div className={ui.actions}>
             <Button variant="ghost" onClick={() => setViewing(null)}>
               Fechar
+            </Button>
+            <Button
+              disabled={save.isPending || (editCaption.trim() === (viewing.caption ?? '') && editOrigin === (viewing.origin ?? 'site'))}
+              onClick={() => save.mutate(viewing)}
+            >
+              {save.isPending ? 'Salvando…' : 'Salvar'}
             </Button>
             <Button
               variant="ghost"

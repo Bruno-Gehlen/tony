@@ -16,7 +16,7 @@ afterEach(async () => {
   await t?.close();
 });
 
-const req = async (who: { email: string }, method: 'GET' | 'POST' | 'DELETE', url: string, payload?: unknown) =>
+const req = async (who: { email: string }, method: 'GET' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: unknown) =>
   t.app.inject({ method, url, headers: await loginAs(t.app, who), payload: payload as object });
 
 const jpeg = (width = 2000, height = 1500) =>
@@ -232,6 +232,20 @@ describe('fotos', () => {
     for (const k of ['original', 'thumb.webp', 'medium.webp']) expect(await t.storage.head(`${base}/${k}`)).toBeNull();
     expect(await photoEvents('removed')).toHaveLength(1);
     expect(await feed()).toHaveLength(0); // adicionou e removeu na mesma entrada: some
+  });
+
+  it('edita legenda e origem; legenda vazia apaga; sem evento no histórico', async () => {
+    const id = await requestUpload();
+    await confirm(id, { origin: 'site', caption: 'Antes' });
+    const res = await req(w.leader, 'PATCH', `/api/photos/${id}`, { caption: '  Silo 1 montado  ', origin: 'factory' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().photo).toMatchObject({ id, caption: 'Silo 1 montado', origin: 'factory', itemId: itemId() });
+    const cleared = await req(w.leader, 'PATCH', `/api/photos/${id}`, { caption: '' });
+    expect(cleared.json().photo).toMatchObject({ caption: null, origin: 'factory' });
+    expect(await photoEvents('added')).toHaveLength(1);
+    expect((await req(w.leader, 'PATCH', `/api/photos/${id}`, {})).statusCode).toBe(400);
+    expect((await req(w.clientUserA, 'PATCH', `/api/photos/${id}`, { caption: 'x' })).statusCode).toBe(403);
+    expect((await req(w.clientUserB, 'PATCH', `/api/photos/${id}`, { caption: 'x' })).statusCode).toBe(404);
   });
 
   it('desfazer a foto a apaga', async () => {

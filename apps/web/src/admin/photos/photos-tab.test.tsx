@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, server } from '../../../test/msw';
 import { renderProjectTab } from '../../../test/panel';
@@ -43,5 +43,44 @@ describe('Aba Fotos do projeto', () => {
     await waitFor(() => expect(vi.mocked(uploadToStorage)).toHaveBeenCalledTimes(1));
     expect(listUrls.length).toBeGreaterThan(0);
     expect(listUrls.every((u) => !u.includes('itemId'))).toBe(true);
+  });
+});
+
+describe('Editar foto', () => {
+  it('abre a foto, muda legenda e origem e salva com PATCH', async () => {
+    const photo = {
+      id: 'ph-9',
+      itemId: null,
+      itemName: null,
+      zoneId: null,
+      caption: 'Antiga',
+      origin: 'site' as const,
+      takenAt: '2026-12-10T12:00:00.000Z',
+      thumbUrl: '/t.webp',
+      mediumUrl: '/m.webp',
+      originalUrl: '/o.jpg',
+    };
+    const patches: Record<string, unknown>[] = [];
+    server.use(
+      http.get('/api/projects/:id/photos', () => HttpResponse.json({ photos: [photo], nextBefore: null })),
+      http.patch('/api/photos/:id', async ({ request }) => {
+        patches.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ photo: { ...photo, caption: 'Silo 1 montado', origin: 'factory' } });
+      }),
+    );
+    const user = userEvent.setup();
+    renderProjectTab(leaderUser, 'fotos');
+
+    await user.click(await screen.findByRole('button', { name: 'Abrir foto: Antiga' }));
+    const save = screen.getByRole('button', { name: 'Salvar' });
+    expect(save).toBeDisabled();
+    const input = screen.getByLabelText('Legenda da foto');
+    await user.clear(input);
+    await user.type(input, 'Silo 1 montado');
+    await user.click(within(screen.getByRole('group', { name: 'Origem da foto' })).getByRole('button', { name: 'Fábrica' }));
+    await user.click(save);
+
+    await waitFor(() => expect(patches).toEqual([{ caption: 'Silo 1 montado', origin: 'factory' }]));
+    await waitFor(() => expect(screen.queryByLabelText('Legenda da foto')).not.toBeInTheDocument());
   });
 });
