@@ -159,7 +159,7 @@ renderizações; o usuário pode corrigir):
 | SC-01 | os 3 ciclones azuis na saída dos classificadores |
 | TR-01 | as duas esteiras longas ao longo da parede e as subidas até o empilhador de rejeito |
 | TG-01 | as esteiras coletoras sob as plataformas (duas sob a primária, a da frente e a transversal do mezanino de leves) |
-| BC-01, MS-0n, TH-0n, TP-0n, PP-0n, VF-0n, VI-0n, VD-0n, VP-01, PV-01, TO-0n, OS-01, TX-01, CV-01, PN-01, IE-01 | sem forma no 3D (33 peças): aparecem só no modo Dados |
+| BC-01, MS-0n, SA-01, TH-0n, TP-0n, PP-0n, VF-0n, VI-0n, VD-0n, VP-01, PV-01, TO-0n, OS-01, TX-01, CV-01, PN-01, IE-01 | sem forma no 3D (34 peças): aparecem só no modo Dados |
 
 O resto vira **ambientação** (sem acompanhamento): galpão (continua clicável só pelas arestas), muro de
 empurre, baias de concreto sob a plataforma primária, estrutura do mezanino de leves, prensas (sem as

@@ -50,7 +50,7 @@ status, marcos e mapeamento 3D — elas são os valores exatos a usar).
    organização repetidos e precisa criar a Orizon para os usuários de demonstração que já existem. → Tarefa 4.
 2. **% de cada peça igual ao "Progresso" do Notion** (94, 100, 69, 11, 33, 10, 17, 13, 88, 22, 75, 44, 20): um
    erro de leitura de status muda o número que a fábrica conhece de cor. → Tarefa 3.
-3. **Peças sem forma no 3D** (as 33 de `DEMO_NO_MODEL_TAGS`): aparecem no modo Dados e não oferecem
+3. **Peças sem forma no 3D** (as 34 de `DEMO_NO_MODEL_TAGS`): aparecem no modo Dados e não oferecem
    "ver no holograma"; o holograma não quebra. → Tarefa 3.
 4. **Fabricação a 100% sem data de término**: a gaveta e a ficha da peça não mostram data inventada nem
    "Atrasado"; a peça fica "No prazo". → Tarefa 3.
@@ -131,7 +131,7 @@ Refatoração pura: nenhum número muda.
   - `FABRICATION_STEPS: readonly string[]` (os 9 textos de tarefa, na ordem)
   - `fabricationPercent(statuses: StepStatus[]): number`
   - `fabricationTasks(statuses: StepStatus[]): DemoTask[]`
-  - `DEMO_PROJECT: DemoProjectData` = Orizon (spec), `DEMO_NO_MODEL_TAGS: readonly string[]` = as 33 tags
+  - `DEMO_PROJECT: DemoProjectData` = Orizon (spec), `DEMO_NO_MODEL_TAGS: readonly string[]` = as 34 tags
     sem forma no 3D da spec, na ordem dos itens: BC-01, MS-01..03, TH-01..03, TP-01..03, PP-01..03,
     VF-01..04, VI-01..03, VD-01..03, VP-01, PV-01, TO-01..03, OS-01, TX-01, CV-01, PN-01, IE-01
 - Produces (em `plant.ts`): `DEMO_PLANT` com um nó por item de `DEMO_PROJECT` que não está em
