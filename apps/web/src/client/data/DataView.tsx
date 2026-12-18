@@ -1,15 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { DEMO_PLANT } from '@tony/demo-model';
 import type { CurveResponse, OverviewItem } from '@tony/shared';
 import { api } from '../../lib/api';
 import { qk } from '../../lib/query-keys';
 import { Drawer } from '../../ui/Drawer';
-import { FieldSchedule } from '../charts/FieldSchedule';
 import { SCurve } from '../charts/SCurve';
-import { StageFunnel } from '../charts/StageFunnel';
 import { ZoneGauges } from '../charts/ZoneGauges';
 import { ItemDetailPanel } from '../detail/ItemDetailPanel';
+import { ProjectGantt } from '../gantt/ProjectGantt';
 import type { TrackingUrl } from '../tracking/use-tracking-url';
 import { useClientProject } from '../use-client-project';
 import { DataHeader } from './DataHeader';
@@ -17,7 +16,6 @@ import { FeedDialog } from './FeedDialog';
 import { FeedList } from './FeedList';
 import { ItemsTable } from './ItemsTable';
 import { Kpis } from './Kpis';
-import { Milestones } from './Milestones';
 import { Pendings } from './Pendings';
 import styles from '../client.module.css';
 
@@ -37,6 +35,8 @@ export function DataView({ hologramAvailable, tracking }: Props) {
   const { projectId, overview } = useClientProject();
   const data = overview.data!;
   const [feedOpen, setFeedOpen] = useState(false);
+  const [tableZone, setTableZone] = useState('');
+  const itemsRef = useRef<HTMLElement>(null);
   const { itemTag, selectItem } = tracking;
 
   // Itens cuja tag não existe no modelo 3D: no holograma nada seria destacado (só conta com holograma).
@@ -69,30 +69,24 @@ export function DataView({ hologramAvailable, tracking }: Props) {
             <p className={styles.empty}>Carregando a curva…</p>
           )}
         </section>
-        <section className={styles.card} aria-labelledby="ms-title">
-          <h2 id="ms-title" className={styles.cardTitle}>Marcos do contrato</h2>
-          <p className={styles.cardSub}>datas previstas e realizadas</p>
-          <Milestones milestones={data.milestones} />
-        </section>
-      </div>
-      <div className={styles.gridThree}>
         <section className={styles.card} aria-labelledby="zones-title">
           <h2 id="zones-title" className={styles.cardTitle}>Progresso por zona</h2>
           <p className={styles.cardSub}>realizado × planejado, o traço marca o planejado</p>
           <ZoneGauges zones={data.zones} />
         </section>
-        <section className={styles.card} aria-labelledby="funnel-title">
-          <h2 id="funnel-title" className={styles.cardTitle}>Equipamentos por etapa</h2>
-          <p className={styles.cardSub}>toque numa barra para ver os equipamentos</p>
-          <StageFunnel stages={data.stageFunnel} items={data.items} />
-        </section>
       </div>
-      <section className={styles.card} aria-labelledby="field-title">
-        <h2 id="field-title" className={styles.cardTitle}>Cronograma de campo</h2>
-        <p className={styles.cardSub}>montagem e testes por zona</p>
-        <FieldSchedule zones={data.zones} schedule={data.fieldSchedule} />
+      <section className={styles.card} aria-labelledby="gantt-title">
+        <h2 id="gantt-title" className={styles.cardTitle}>Cronograma do projeto</h2>
+        <p className={styles.cardSub}>etapas e setores mês a mês; toque num setor para ver os itens dele</p>
+        <ProjectGantt
+          overview={data}
+          onZone={(zoneId) => {
+            setTableZone(zoneId);
+            itemsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }}
+        />
       </section>
-      <section className={styles.card} aria-labelledby="items-title">
+      <section ref={itemsRef} className={styles.card} aria-labelledby="items-title">
         <h2 id="items-title" className={styles.cardTitle}>Todos os itens da usina</h2>
         <p className={styles.cardSub}>
           {hologramAvailable ? 'clique numa linha para ver a peça no holograma' : 'clique numa linha para ver o detalhe do item'}
@@ -104,6 +98,8 @@ export function DataView({ hologramAvailable, tracking }: Props) {
           hologramAvailable={hologramAvailable}
           onOpen={openItem}
           withoutNode={withoutNode}
+          zoneFilter={tableZone}
+          onZoneFilterChange={setTableZone}
         />
       </section>
       <div className={styles.gridThree}>
