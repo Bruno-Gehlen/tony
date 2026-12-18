@@ -11,6 +11,9 @@ import {
   labelsFor,
   pickTarget,
   shouldAutoSpin,
+  spreadLabels,
+  type LabelBox,
+  type SceneLabel,
   type SceneNode,
 } from './scene-model';
 
@@ -213,6 +216,72 @@ describe('declutterLabels', () => {
     // A ordem vertical continua a mesma: Z0 acima de Z1, acima de Z2.
     expect(placed[0]!.y).toBeLessThan(placed[1]!.y);
     expect(placed[1]!.y).toBeLessThan(placed[2]!.y);
+  });
+});
+
+describe('spreadLabels', () => {
+  const W = 110;
+  const H = 24;
+  const GAP = 4;
+  // Câmera de brinquedo, oblíqua como a do foco: 10 px por metro na largura, 4 px por metro
+  // na profundidade e na altura (a profundidade encurta na tela).
+  const place = (l: Pick<SceneLabel, 'anchor'>) => ({
+    x: l.anchor.x * 10 - W / 2,
+    y: l.anchor.z * 4 - l.anchor.y * 4 - H / 2,
+    w: W,
+    h: H,
+  });
+  const overlaps = (a: Omit<LabelBox, 'key'>, b: Omit<LabelBox, 'key'>) =>
+    a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+  it('foco na Triagem primária: PT, TT, BT e GP da mesma linha nascem um sobre o outro e terminam sem sobreposição', () => {
+    const scene = buildScene(DEMO_PLANT, demoOverview());
+    const labels = labelsFor({ selectedItemTag: null, selectedZoneCode: 'Z2', mobile: false }, scene);
+    expect(labels).toHaveLength(12);
+    expect(labels.every((l) => l.tone === 'item')).toBe(true);
+    const before = labels.map((l) => ({ key: l.key, ...place(l) }));
+    // As quatro peças da linha 1 têm quase a mesma âncora: na tela, todo par se sobrepõe.
+    const line1 = before.filter((b) => ['item:PT-01', 'item:TT-01', 'item:BT-01', 'item:GP-01'].includes(b.key));
+    expect(line1).toHaveLength(4);
+    for (const a of line1) for (const b of line1) if (a !== b) expect(overlaps(a, b), `${a.key} × ${b.key}`).toBe(true);
+
+    const dy = spreadLabels(labels, place, GAP);
+    const after = before.map((b) => ({ ...b, y: b.y + dy.get(b.key)! }));
+    for (const a of after) {
+      for (const b of after) if (a !== b) expect(overlaps(a, b), `${a.key} × ${b.key}`).toBe(false);
+    }
+    // Só sobem; nenhum desce.
+    expect([...dy.values()].every((d) => d <= 0)).toBe(true);
+  });
+
+  it('quatro rótulos de item no mesmo ponto viram uma pilha, um acima do outro', () => {
+    const anchor = { x: 0, y: 0, z: 0 };
+    const labels = ['PT-01', 'TT-01', 'BT-01', 'GP-01'].map((t) => ({ key: `item:${t}`, tone: 'item' as const, anchor }));
+    const dy = spreadLabels(labels, () => ({ x: 500, y: 300, w: 120, h: H }), GAP);
+    expect([...dy.values()].sort((a, b) => b - a)).toEqual([0, -(H + GAP), -2 * (H + GAP), -3 * (H + GAP)]);
+  });
+
+  it('zonas da visão geral continuam se espalhando; o selecionado e o do hover ficam na âncora', () => {
+    const anchor = { x: 0, y: 0, z: 0 };
+    const labels = [
+      { key: 'zone:Z1', tone: 'zone' as const, anchor },
+      { key: 'zone:Z2', tone: 'zone' as const, anchor },
+      { key: 'item:CB-01', tone: 'selected' as const, anchor },
+      { key: 'hover', tone: 'hover' as const, anchor },
+    ];
+    const dy = spreadLabels(labels, () => ({ x: 0, y: 0, w: 100, h: H }), GAP);
+    expect([...dy.keys()].sort()).toEqual(['zone:Z1', 'zone:Z2']);
+    expect(Math.min(...dy.values())).toBe(-(H + GAP));
+  });
+
+  it('rótulo que não aparece na tela (sem caixa) fica de fora', () => {
+    const anchor = { x: 0, y: 0, z: 0 };
+    const labels = [
+      { key: 'item:SL-01', tone: 'item' as const, anchor },
+      { key: 'item:SL-02', tone: 'item' as const, anchor },
+    ];
+    const dy = spreadLabels(labels, (l) => (l.key === 'item:SL-02' ? null : { x: 0, y: 0, w: 100, h: H }), GAP);
+    expect([...dy.entries()]).toEqual([['item:SL-01', 0]]);
   });
 });
 
