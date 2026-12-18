@@ -17,11 +17,10 @@ export const STAGE_TEMPLATES: Record<ItemKind, { name: string; stages: TemplateS
   equipment: {
     name: 'Equipamento',
     stages: [
-      { name: 'Projeto', weight: 10, visual: 'outline', isField: false },
-      { name: 'Fabricação', weight: 35, visual: 'outline', isField: false },
-      { name: 'Transporte', weight: 5, visual: 'translucent', isField: false },
-      { name: 'Montagem em campo', weight: 40, visual: 'assembling', isField: true },
-      { name: 'Testes', weight: 10, visual: 'assembled', isField: true },
+      { name: 'Fabricação', weight: 50, visual: 'outline', isField: false },
+      { name: 'Transporte e mobilização', weight: 5, visual: 'translucent', isField: false },
+      { name: 'Montagem e instalação', weight: 35, visual: 'assembling', isField: true },
+      { name: 'Comissionamento e entrega', weight: 10, visual: 'assembled', isField: true },
     ],
   },
   civil: {

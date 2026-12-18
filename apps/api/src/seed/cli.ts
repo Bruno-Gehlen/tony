@@ -1,3 +1,4 @@
+import { DEMO_PROJECT } from '@tony/shared';
 import { eq } from 'drizzle-orm';
 import { hashPassword } from '../auth/passwords.js';
 import { loadConfig } from '../config.js';
@@ -22,12 +23,12 @@ export const DEMO_USERS = [
   },
 ];
 
-/** Cria organizações, usuários e a usina de demonstração (projeto 0427), uma vez só. */
+/** Cria organizações, usuários e a usina de demonstração (projeto `DEMO_PROJECT.code`), uma vez só. */
 export async function runSeed(db: Db): Promise<{ created: boolean }> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('O seed de demonstração não roda em produção.');
   }
-  const [existing] = await db.select({ id: projects.id }).from(projects).where(eq(projects.code, '0427'));
+  const [existing] = await db.select({ id: projects.id }).from(projects).where(eq(projects.code, DEMO_PROJECT.code));
   if (existing) return { created: false };
 
   return db.transaction(async (tx) => {

@@ -20,7 +20,8 @@ export const cross = (a: Vec3, b: Vec3): Vec3 =>
   v(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
 export const norm = (a: Vec3): Vec3 => mul(a, 1 / (Math.hypot(a.x, a.y, a.z) || 1));
 
-function prism(c: Vec3[]): Face[] {
+/** Hexaedro de 8 cantos: os 4 de baixo e os 4 de cima, na mesma ordem (6 faces de 4 vértices). */
+export function prism(c: Vec3[]): Face[] {
   return [
     [0, 1, 2, 3],
     [4, 5, 6, 7],

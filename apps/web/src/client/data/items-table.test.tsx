@@ -10,6 +10,10 @@ import { ItemsTable } from './ItemsTable';
 import { Pendings } from './Pendings';
 
 vi.mock('../../lib/webgl', () => ({ hasWebGL2: vi.fn(() => false) }));
+// As fixtures são da usina antiga (CT-01): o modelo 3D ganha peças com essas tags.
+vi.mock('@tony/demo-model', async (importOriginal) =>
+  (await import('../../../test/legacy-plant')).withLegacyPlant(await importOriginal()),
+);
 // Testes de DOM não carregam Three.js: o canvas é um dublê.
 vi.mock('../hologram/HoloCanvas', () => ({ default: () => <div data-testid="holo-canvas" /> }));
 
