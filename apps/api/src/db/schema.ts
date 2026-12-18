@@ -294,7 +294,8 @@ export const feedEntries = pgTable(
   {
     id: id(),
     projectId: uuid('project_id').notNull().references(() => projects.id, { onDelete: 'cascade' }),
-    itemId: uuid('item_id').notNull().references(() => items.id, { onDelete: 'cascade' }),
+    /** Nulo: atualização do projeto como um todo (ex.: foto sem peça). */
+    itemId: uuid('item_id').references(() => items.id, { onDelete: 'cascade' }),
     userId: uuid('user_id').notNull().references(() => users.id),
     startedAt: tstz('started_at').notNull(),
     endedAt: tstz('ended_at').notNull(),

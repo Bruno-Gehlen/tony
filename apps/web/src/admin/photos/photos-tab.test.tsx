@@ -1,0 +1,47 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse, server } from '../../../test/msw';
+import { renderProjectTab } from '../../../test/panel';
+import { leaderUser } from '../../../test/fixtures';
+
+vi.mock('../../lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/api')>()),
+  uploadToStorage: vi.fn(),
+}));
+import { uploadToStorage } from '../../lib/api';
+
+describe('Aba Fotos do projeto', () => {
+  beforeEach(() => {
+    vi.mocked(uploadToStorage).mockReset().mockResolvedValue(undefined);
+  });
+
+  it('envia foto sem peça: upload-url sem itemId e lista sem filtro de item', async () => {
+    const uploadBodies: Record<string, unknown>[] = [];
+    const listUrls: string[] = [];
+    server.use(
+      http.get('/api/projects/:id/photos', ({ request }) => {
+        listUrls.push(request.url);
+        return HttpResponse.json({ photos: [] });
+      }),
+      http.post('/api/projects/:id/photos/upload-url', async ({ request }) => {
+        uploadBodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ photoId: 'ph-1', uploadUrl: 'https://storage.test/ph-1', headers: { 'Content-Type': 'image/png' } });
+      }),
+      http.post('/api/photos/:id/confirm', ({ params }) => HttpResponse.json({ photo: { id: params.id } })),
+    );
+    const user = userEvent.setup();
+    renderProjectTab(leaderUser, 'fotos');
+
+    expect(await screen.findByRole('heading', { name: 'Fotos' })).toBeInTheDocument();
+    const input = (await screen.findByLabelText('Escolher fotos')) as HTMLInputElement;
+    await user.upload(input, new File(['x'], 'obra.png', { type: 'image/png' }));
+
+    await waitFor(() => expect(uploadBodies).toHaveLength(1));
+    expect(uploadBodies[0]).not.toHaveProperty('itemId');
+    expect(uploadBodies[0]).toMatchObject({ contentType: 'image/png' });
+    await waitFor(() => expect(vi.mocked(uploadToStorage)).toHaveBeenCalledTimes(1));
+    expect(listUrls.length).toBeGreaterThan(0);
+    expect(listUrls.every((u) => !u.includes('itemId'))).toBe(true);
+  });
+});

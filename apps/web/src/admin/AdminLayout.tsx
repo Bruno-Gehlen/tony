@@ -11,8 +11,7 @@ const NAV: { to: string; label: string; roles: Role[] }[] = [
   { to: '/admin/projetos', label: 'Projetos', roles: ['admin', 'leader'] },
   { to: '/admin/clientes', label: 'Clientes', roles: ['admin'] },
   { to: '/admin/usuarios', label: 'Usuários', roles: ['admin'] },
-  { to: '/admin/modelos-3d', label: 'Modelos 3D', roles: ['admin'] },
-  { to: '/admin/modelos-de-projeto', label: 'Modelos de projeto', roles: ['admin'] },
+  // "Modelos 3D" e "Modelos de projeto" ficam fora do menu até a Fase 2 (as rotas continuam existindo).
 ];
 
 const ROLE_LABEL: Partial<Record<Role, string>> = { admin: 'Administrador', leader: 'Líder de montagem' };

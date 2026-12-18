@@ -104,8 +104,8 @@ export async function recordChanges(
   let feedChanged = false;
   if (audience !== 'internal') {
     for (const itemId of itemIds) {
-      if (!itemId) continue;
-      const mine = rows.filter((r) => r.itemId === itemId);
+      // Sem peça, só fotos entram no feed (foto do projeto como um todo).
+      const mine = rows.filter((r) => r.itemId === itemId && (itemId !== null || r.entity === 'photo'));
       if (await upsertFeed(tx, app, user, projectId, itemId, mine)) feedChanged = true;
     }
   }

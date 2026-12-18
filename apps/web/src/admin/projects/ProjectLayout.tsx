@@ -22,25 +22,26 @@ import { StaleNotice } from '../../ui/StaleNotice';
 import { useToast } from '../../ui/Toast';
 import { AccessTab } from '../access/AccessTab';
 import { DocumentsTab } from '../documents/DocumentsTab';
+import { PhotosTab } from '../photos/PhotosTab';
 import { ItemsTab } from '../items/ItemsTab';
 import { MilestonesTab } from '../milestones/MilestonesTab';
 import { PendingsTab } from '../pendings/PendingsTab';
 import { PlanningTab } from '../planning/PlanningTab';
-import { PHASE_2_TEXT, Placeholder } from '../Placeholder';
 import { ReportButton } from '../../report/ReportButton';
 import { ProjectForm } from './ProjectForm';
 import styles from '../admin.module.css';
 
-export type TabSlug = 'itens' | 'planejamento' | 'marcos' | 'pendencias' | 'documentos' | 'acesso' | 'modelo';
+export type TabSlug = 'itens' | 'planejamento' | 'marcos' | 'pendencias' | 'fotos' | 'documentos' | 'acesso';
 
 export const PROJECT_TABS: { slug: TabSlug; label: string; roles: Role[] }[] = [
   { slug: 'itens', label: 'Itens e progresso', roles: ['admin', 'leader'] },
   { slug: 'planejamento', label: 'Planejamento', roles: ['admin'] },
   { slug: 'marcos', label: 'Marcos', roles: ['admin', 'leader'] },
   { slug: 'pendencias', label: 'Pendências do cliente', roles: ['admin', 'leader'] },
+  { slug: 'fotos', label: 'Fotos', roles: ['admin', 'leader'] },
   { slug: 'documentos', label: 'Documentos', roles: ['admin', 'leader'] },
   { slug: 'acesso', label: 'Acesso do cliente', roles: ['admin'] },
-  { slug: 'modelo', label: 'Modelo 3D', roles: ['admin'] },
+  // A aba "Modelo 3D" volta na Fase 2.
 ];
 
 export interface ProjectContext {
@@ -62,8 +63,8 @@ const TAB_ELEMENTS: Record<TabSlug, ReactNode> = {
   marcos: <MilestonesTab />,
   pendencias: <PendingsTab />,
   documentos: <DocumentsTab />,
+  fotos: <PhotosTab />,
   acesso: <AccessTab />,
-  modelo: <Placeholder title="Modelo 3D" text={PHASE_2_TEXT} />,
 };
 
 /** Aba da URL: inexistente ou fora do papel → sem acesso. */

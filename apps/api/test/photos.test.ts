@@ -47,6 +47,24 @@ const photoEvents = (field: string) =>
   t.db.select().from(changeEvents).where(eq(changeEvents.entity, 'photo')).then((r) => r.filter((e) => e.field === field));
 
 describe('fotos', () => {
+  it('foto do projeto, sem peça: envia, confirma, entra no feed e aparece para o cliente', async () => {
+    const buf = await jpeg();
+    const res = await req(w.leader, 'POST', `/api/projects/${w.projectA.id}/photos/upload-url`, {
+      contentType: 'image/jpeg',
+      size: buf.length,
+    });
+    expect(res.statusCode, res.body).toBe(201);
+    const { photoId } = res.json();
+    await t.storage.put(`projects/${w.projectA.id}/photos/${photoId}/original`, buf, 'image/jpeg');
+    const ok = await confirm(photoId, { origin: 'site', caption: 'Vista geral da obra' });
+    expect(ok.statusCode, ok.body).toBe(200);
+    expect(ok.json().photo).toMatchObject({ id: photoId, itemId: null, caption: 'Vista geral da obra' });
+    expect((await feed()).length).toBe(1);
+    const list = await req(w.clientUserA, 'GET', `/api/projects/${w.projectA.id}/photos`);
+    expect(list.statusCode, list.body).toBe(200);
+    expect(list.json().photos.map((p: { id: string }) => p.id)).toEqual([photoId]);
+  });
+
   it('fluxo completo: pedir URL, enviar, confirmar', async () => {
     const id = await requestUpload();
     const res = await confirm(id, { origin: 'site', caption: 'Montagem do módulo' });

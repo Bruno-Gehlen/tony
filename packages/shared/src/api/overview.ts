@@ -47,9 +47,10 @@ export type OverviewItem = z.infer<typeof OverviewItem>;
 
 export const FeedItem = z.object({
   id: z.string(),
-  itemId: z.string(),
-  itemName: z.string(),
-  itemTag: z.string(),
+  /** Nulos numa atualização do projeto como um todo (ex.: foto sem peça). */
+  itemId: z.string().nullable(),
+  itemName: z.string().nullable(),
+  itemTag: z.string().nullable(),
   user: z.object({ name: z.string() }),
   startedAt: z.string(),
   endedAt: z.string(),
