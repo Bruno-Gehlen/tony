@@ -71,15 +71,15 @@ describe('Aba Documentos', () => {
     expect(calls.uploadUrl).toEqual([]);
   });
 
-  it('arquivo acima de 100 MB é recusado', async () => {
+  it('arquivo acima de 25 MB é recusado', async () => {
     setup();
     const user = userEvent.setup();
     renderProjectTab(leaderUser, 'documentos');
     await user.click(await screen.findByRole('button', { name: 'Enviar documento' }));
     const big = new File(['x'], 'grande.pdf', { type: 'application/pdf' });
-    Object.defineProperty(big, 'size', { value: 100 * 1024 * 1024 + 1 });
+    Object.defineProperty(big, 'size', { value: 25 * 1024 * 1024 + 1 });
     await user.upload(screen.getByLabelText('Arquivo'), big);
-    expect(await screen.findByText('Arquivo maior que 100 MB.')).toBeInTheDocument();
+    expect(await screen.findByText('Arquivo maior que 25 MB.')).toBeInTheDocument();
   });
 
   it('envio de documento faz upload-url → storage → confirm e a lista atualiza', async () => {

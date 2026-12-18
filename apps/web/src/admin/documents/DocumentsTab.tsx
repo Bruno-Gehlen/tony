@@ -34,7 +34,7 @@ const TYPES: readonly string[] = DOCUMENT_CONTENT_TYPES;
 
 export function validateDocument(file: File): string | null {
   if (!TYPES.includes(file.type)) return 'Tipo de arquivo não aceito.';
-  if (file.size > DOCUMENT_MAX_BYTES) return 'Arquivo maior que 100 MB.';
+  if (file.size > DOCUMENT_MAX_BYTES) return 'Arquivo maior que 25 MB.';
   return null;
 }
 

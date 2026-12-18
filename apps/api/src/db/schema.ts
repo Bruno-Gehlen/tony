@@ -24,6 +24,10 @@ const id = () => uuid('id').primaryKey().defaultRandom();
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
 const tstz = (name: string) => timestamp(name, { withTimezone: true });
 
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({
+  dataType: () => 'bytea',
+});
+
 const bigintArray = customType<{ data: number[]; driverData: string[] | string }>({
   dataType: () => 'bigint[]',
   toDriver: (v) => `{${v.join(',')}}`,
@@ -316,3 +320,12 @@ export const progressSnapshots = pgTable(
   },
   (t) => [primaryKey({ columns: [t.projectId, t.date, t.scope, t.scopeId] })],
 );
+
+/** Fotos, miniaturas e documentos, quando o armazenamento é o próprio Postgres (`STORAGE=postgres`). */
+export const storedFiles = pgTable('stored_files', {
+  key: text('key').primaryKey(),
+  contentType: text('content_type').notNull(),
+  size: integer('size').notNull(),
+  body: bytea('body').notNull(),
+  createdAt: createdAt(),
+});

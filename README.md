@@ -10,7 +10,7 @@ São dois terminais, ambos na raiz do repositório:
 ```sh
 pnpm install          # uma vez (e depois de cada git pull que mude dependências)
 
-# Terminal 1: banco, MinIO, Mailpit e API, já configurados
+# Terminal 1: banco, Mailpit e API, já configurados
 pnpm backend
 
 # Terminal 2: o site
@@ -35,21 +35,15 @@ Endereços:
 - Site: `http://localhost:5173/entrar`
 - API: `http://localhost:3000` (saúde em `/api/health`)
 - Mailpit (todo e-mail enviado pelo sistema: convites, recuperação de senha): `http://localhost:8025`
-- MinIO (fotos e documentos): console em `http://localhost:9001` (`tony` / `tony-minio-secret`)
 - Postgres: `localhost:5439` (porta 5439 no seu PC; dentro do Docker continua 5432) (usuário, senha e banco `tony`)
 
 A configuração da API em Docker fica em `infra/docker-compose.yml`; os serviços de apoio, em `infra/compose.servicos.yml`. O `.env.example` só é necessário para rodar a API fora do Docker (`cp .env.example .env`, `set -a; . ./.env; set +a`, `pnpm --filter @tony/api seed` e `pnpm --filter @tony/api dev`, com `pnpm backend:stop` antes e só os serviços de apoio de pé).
 
 O snapshot diário de progresso roda às 00:05 (America/Sao_Paulo) por pg-boss, no mesmo Postgres. Depois de alterar `apps/api/src/db/schema.ts`: `pnpm --filter @tony/api drizzle-kit generate`.
 
-**Fotos e documentos:** o navegador envia direto ao MinIO por URL pré-assinada. Dentro do Docker a API fala com o MinIO por `http://minio:9000` (`S3_ENDPOINT`), mas assina as URLs para `http://localhost:9000` (`S3_PUBLIC_ENDPOINT`), que é o endereço que o navegador alcança. Se o envio falhar com erro de CORS no console do navegador, libere as origens do site no MinIO e reinicie-o:
+**Fotos e documentos:** ficam no próprio Postgres, na tabela `stored_files` (fotos até 20 MB, documentos até 25 MB). O navegador envia e lê cada arquivo pela própria API (`/api/arquivos/...`), com links assinados que valem 10 minutos e só são gerados depois da checagem de acesso ao projeto. O backup do banco já inclui os arquivos. Defina `FILES_SECRET` (qualquer texto longo e aleatório) em produção para os links continuarem válidos depois de reiniciar a API; sem ele, a API sorteia um segredo a cada subida.
 
-```sh
-docker compose -f infra/docker-compose.yml run --rm --entrypoint sh minio-init -c 'mc alias set local http://minio:9000 tony tony-minio-secret && mc admin config set local api cors_allow_origin="http://localhost:5173,http://localhost:8080"'
-docker compose -f infra/docker-compose.yml restart minio
-```
-
-Em produção, configure o CORS do bucket para a origem pública do site e `S3_PUBLIC_ENDPOINT` para o endereço público do armazenamento.
+Para usar um S3 (ou MinIO) no lugar do Postgres: `STORAGE=s3` e as variáveis `S3_*` na API. O MinIO de desenvolvimento só sobe com `--profile s3` (ex.: `docker compose -f infra/docker-compose.yml --profile s3 up -d minio minio-init`); aí o navegador envia direto ao armazenamento por URL pré-assinada, e o bucket precisa liberar a origem do site no CORS e `S3_PUBLIC_ENDPOINT` apontar para o endereço que o navegador alcança.
 
 **Relatório PDF:** a API converte o relatório em PDF com um Chromium headless (`playwright-core`), aberto na primeira geração e reaproveitado; no máximo 2 gerações ao mesmo tempo, 30 s cada. Nas imagens Docker da API o Chromium já vem instalado (`/ms-playwright`). Fora do Docker o `playwright-core` usa o Chromium do Playwright instalado na máquina (`pnpm --filter @tony/web exec playwright install chromium`, o mesmo dos testes ponta a ponta) ou o executável apontado por `CHROMIUM_PATH`.
 
@@ -103,7 +97,7 @@ O ambiente de testes automáticos não tem GPU nem rede real, então estas duas 
 
 ### Testes ponta a ponta do painel (Playwright)
 
-Exigem apenas o Postgres (o do `pnpm backend` serve: papel `tony` com `CREATEDB`); não usam MinIO nem SMTP e nenhum cenário envia arquivo. Os testes alteram dados, por isso rodam num banco próprio, `tony_e2e`, que é apagado, recriado, migrado e povoado com o seed de demonstração a cada execução (script `pnpm --filter @tony/api e2e:reset`, chamado pelo `webServer` da API antes de ela subir). O banco `tony` de desenvolvimento não é tocado.
+Exigem apenas o Postgres (o do `pnpm backend` serve: papel `tony` com `CREATEDB`); não usam SMTP; o envio de foto usa o armazenamento no próprio Postgres. Os testes alteram dados, por isso rodam num banco próprio, `tony_e2e`, que é apagado, recriado, migrado e povoado com o seed de demonstração a cada execução (script `pnpm --filter @tony/api e2e:reset`, chamado pelo `webServer` da API antes de ela subir). O banco `tony` de desenvolvimento não é tocado.
 
 ```sh
 pnpm --filter @tony/web exec playwright install chromium   # uma vez

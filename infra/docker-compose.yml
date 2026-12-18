@@ -13,17 +13,12 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      minio-init:
-        condition: service_completed_successfully
     ports:
       - '3000:3000'
     environment:
       DATABASE_URL: postgres://tony:tony@postgres:5432/tony
       WEB_ORIGIN: http://localhost:5173
       COOKIE_SECURE: 'false'
-      S3_ENDPOINT: http://minio:9000
-      # As URLs de envio e de leitura de arquivos são abertas pelo navegador, no seu PC.
-      S3_PUBLIC_ENDPOINT: http://localhost:9000
       SMTP_URL: smtp://mailpit:1025
       # No Windows e no macOS o volume nem sempre avisa mudanças: verifica os arquivos periodicamente.
       CHOKIDAR_USEPOLLING: 'true'

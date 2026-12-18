@@ -7,6 +7,7 @@ import { ensureStageTemplates } from '../src/db/templates.js';
 import { createMemoryMailer } from '../src/mail/mailer.js';
 import { createLocalBus, type Bus } from '../src/realtime/bus.js';
 import { createMemoryStorage } from '../src/storage/memory.js';
+import { createPgStorage } from '../src/storage/postgres.js';
 import type { Storage } from '../src/storage/storage.js';
 import { createPgBus } from '../src/realtime/pg-bus.js';
 import type { PdfRenderer } from '../src/report/pdf.js';
@@ -37,6 +38,7 @@ export const testConfig: Config = {
   webOrigin: 'http://localhost:5173',
   port: 0,
   cookieSecure: false,
+  storage: 'postgres',
   s3: {
     endpoint: 'http://localhost:9000',
     publicEndpoint: 'http://localhost:9000',
@@ -59,7 +61,7 @@ export const fakePdfRenderer = (): PdfRenderer => ({
 });
 
 export async function createTestContext(
-  opts: { bus?: 'local' | 'pg'; pdf?: PdfRenderer } = {},
+  opts: { bus?: 'local' | 'pg'; pdf?: PdfRenderer; storage?: 'memory' | 'postgres' } = {},
 ): Promise<TestContext> {
   const { db, pool } = createDb(TEST_DATABASE_URL);
   const { rows } = await db.execute<{ t: string }>(
@@ -81,7 +83,8 @@ export async function createTestContext(
   };
   const bus = opts.bus === 'pg' ? await createPgBus(TEST_DATABASE_URL) : createLocalBus();
   const mail = createMemoryMailer();
-  const storage = createMemoryStorage();
+  const storage =
+    opts.storage === 'postgres' ? createPgStorage(db, { secret: 'segredo-de-teste' }) : createMemoryStorage();
   const app = await buildApp({
     config: testConfig,
     db,

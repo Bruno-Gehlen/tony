@@ -114,3 +114,21 @@ test('o marco criado pelo admin aparece para o líder', async ({ browser }) => {
   await admin.context.close();
   await leader.context.close();
 });
+
+// PNG 8×8 verde: a API gera miniatura e versão média a partir dele.
+const PNG_8X8 = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGNQWOCAFTEMLQkA+jBAAZqUh9YAAAAASUVORK5CYII=',
+  'base64',
+);
+
+test('foto enviada pelo líder fica guardada e a miniatura abre', async ({ browser }) => {
+  const { context, page } = await newSession(browser, 'lider@demo.local');
+  await openProject(page);
+  await openItem(page, 'SL-01');
+  await page.getByLabel('Escolher fotos').setInputFiles({ name: 'obra.png', mimeType: 'image/png', buffer: PNG_8X8 });
+  const thumb = page.getByRole('list', { name: 'Fotos do item' }).getByRole('img').first();
+  await expect(thumb).toBeVisible();
+  await expect(thumb).toHaveAttribute('src', /\/api\/arquivos\//);
+  await expect.poll(() => thumb.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBeGreaterThan(0);
+  await context.close();
+});

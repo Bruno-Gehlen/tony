@@ -55,8 +55,8 @@ describe('documentos', () => {
     expect(res.json().error).toEqual({ code: 'unsupported_type', message: 'Formato não aceito.' });
   });
 
-  it('acima de 100 MB → 413', async () => {
-    const res = await uploadUrl({ name: 'a.pdf', category: 'outro', contentType: PDF, size: 101 * 1024 * 1024 });
+  it('acima de 25 MB → 413', async () => {
+    const res = await uploadUrl({ name: 'a.pdf', category: 'outro', contentType: PDF, size: 25 * 1024 * 1024 + 1 });
     expect(res.statusCode).toBe(413);
     expect(res.json().error.code).toBe('too_large');
   });
