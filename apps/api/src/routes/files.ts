@@ -7,6 +7,7 @@ import {
   OkResponse,
   PhotoConfirm,
   PhotoResponse,
+  PhotoUpdate,
   PhotoUploadRequest,
   PhotoUploadResponse,
   PhotosQuery,
@@ -20,7 +21,7 @@ import { loadProject, projectIdOf, type Access } from '../access/guard.js';
 import { requireUser } from '../auth/plugin.js';
 import { httpError } from '../errors.js';
 import { confirmDocument, deleteDocument, documentDownloadUrl, documentDto, listDocuments, requestDocumentUpload } from '../services/documents.js';
-import { confirmPhoto, deletePhoto, listPhotos, requestPhotoUpload, toPhotoDto } from '../services/photos.js';
+import { confirmPhoto, deletePhoto, listPhotos, requestPhotoUpload, toPhotoDto, updatePhoto, type PhotoRow } from '../services/photos.js';
 import { eq } from 'drizzle-orm';
 import { items } from '../db/schema.js';
 
@@ -39,6 +40,11 @@ export async function fileRoutes(app: FastifyInstance): Promise<void> {
     return projectId;
   };
 
+  const photoDto = async (p: PhotoRow) => {
+    const [item] = p.itemId ? await db.select({ name: items.name, zoneId: items.zoneId }).from(items).where(eq(items.id, p.itemId)) : [];
+    return toPhotoDto(app.deps.storage, { p, itemName: item?.name ?? null, zoneId: item?.zoneId ?? null });
+  };
+
   r.post(
     '/api/projects/:projectId/photos/upload-url',
     { schema: { params: ProjectParams, body: PhotoUploadRequest, response: { 201: PhotoUploadResponse } } },
@@ -55,9 +61,16 @@ export async function fileRoutes(app: FastifyInstance): Promise<void> {
     async (request) => {
       const user = requireUser(request);
       await authorize(user, 'photo', request.params.id, 'write');
-      const p = await confirmPhoto(app, user, request.params.id, request.body);
-      const [item] = p.itemId ? await db.select({ name: items.name, zoneId: items.zoneId }).from(items).where(eq(items.id, p.itemId)) : [];
-      return { photo: await toPhotoDto(app.deps.storage, { p, itemName: item?.name ?? null, zoneId: item?.zoneId ?? null }) };
+      return { photo: await photoDto(await confirmPhoto(app, user, request.params.id, request.body)) };
+    },
+  );
+
+  r.patch(
+    '/api/photos/:id',
+    { schema: { params: IdParams, body: PhotoUpdate, response: { 200: PhotoResponse } } },
+    async (request) => {
+      await authorize(requireUser(request), 'photo', request.params.id, 'write');
+      return { photo: await photoDto(await updatePhoto(app, request.params.id, request.body)) };
     },
   );
 

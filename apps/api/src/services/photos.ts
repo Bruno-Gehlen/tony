@@ -2,6 +2,7 @@ import {
   PHOTO_CONTENT_TYPES,
   PHOTO_MAX_BYTES,
   type PhotoConfirm,
+  type PhotoUpdate,
   type PhotoDto,
   type PhotoUploadRequest,
   type PhotosQuery,
@@ -117,6 +118,20 @@ export async function confirmPhoto(
     ]);
     publishAfterCommit(tx, p.projectId, { type: 'photos', audience: 'all' });
     return ready!;
+  });
+}
+
+/** Muda legenda e/ou origem de uma foto pronta. Sem evento no histórico: só avisa as telas abertas. */
+export async function updatePhoto(app: FastifyInstance, photoId: string, body: PhotoUpdate): Promise<PhotoRow> {
+  return transact(app, async (tx) => {
+    const [p] = await tx.select().from(photos).where(eq(photos.id, photoId)).for('update');
+    if (!p || p.status !== 'ready') throw notFound();
+    const set: Partial<PhotoRow> = {};
+    if (body.caption !== undefined) set.caption = body.caption === '' ? null : body.caption;
+    if (body.origin !== undefined) set.origin = body.origin;
+    const [row] = await tx.update(photos).set(set).where(eq(photos.id, p.id)).returning();
+    publishAfterCommit(tx, p.projectId, { type: 'photos', audience: 'all' });
+    return row!;
   });
 }
 

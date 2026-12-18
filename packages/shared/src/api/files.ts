@@ -57,6 +57,15 @@ export type PhotoDto = z.infer<typeof PhotoDto>;
 
 export const PhotoResponse = z.object({ photo: PhotoDto });
 
+/** Edição de uma foto já enviada: legenda (vazia apaga) e origem. */
+export const PhotoUpdate = z
+  .object({
+    caption: z.string().trim().max(500, 'Legenda muito longa.').optional(),
+    origin: z.enum(['factory', 'site'], { error: 'Informe a origem da foto.' }).optional(),
+  })
+  .refine((b) => b.caption !== undefined || b.origin !== undefined, { error: 'Nada para alterar.' });
+export type PhotoUpdate = z.infer<typeof PhotoUpdate>;
+
 export const PhotosQuery = z.object({
   zoneId: z.uuid({ error: 'Identificador inválido.' }).optional(),
   itemId: z.uuid({ error: 'Identificador inválido.' }).optional(),
