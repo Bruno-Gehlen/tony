@@ -1,4 +1,5 @@
-import { FIXTURE_PROJECT, summarizeProject, type SessionUser } from '@tony/shared';
+import { summarizeProject, type SessionUser } from '@tony/shared';
+import { FIXTURE_PROJECT } from '@tony/shared/fixture';
 import { and, eq, inArray } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {

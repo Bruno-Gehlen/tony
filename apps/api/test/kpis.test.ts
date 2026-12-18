@@ -1,4 +1,5 @@
-import { FIXTURE_PROJECT, demoItemCalc } from '@tony/shared';
+import { demoItemCalc } from '@tony/shared';
+import { FIXTURE_PROJECT } from '@tony/shared/fixture';
 import { describe, expect, it } from 'vitest';
 import { summarizeProject, type ItemCalc, type StageCalc } from '@tony/shared';
 import { fieldSchedule, stageFunnel } from '../src/services/kpis.js';

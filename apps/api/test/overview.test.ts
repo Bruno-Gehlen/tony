@@ -1,4 +1,5 @@
-import { FIXTURE_PROJECT, displayPercent } from '@tony/shared';
+import { displayPercent } from '@tony/shared';
+import { FIXTURE_PROJECT } from '@tony/shared/fixture';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { itemStages, projects } from '../src/db/schema.js';

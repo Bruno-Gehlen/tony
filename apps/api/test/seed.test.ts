@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { FIXTURE_PROJECT } from '@tony/shared';
+import { FIXTURE_PROJECT } from '@tony/shared/fixture';
 import { organizations, projectAccess, projectLeaders, projects, users } from '../src/db/schema.js';
 import { DEMO_USERS, runSeed } from '../src/seed/cli.js';
 import { hashPassword } from '../src/auth/passwords.js';

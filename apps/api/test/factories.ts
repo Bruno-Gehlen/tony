@@ -1,4 +1,5 @@
-import { FIXTURE_PROJECT, type DemoProjectData } from '@tony/shared';
+import { type DemoProjectData } from '@tony/shared';
+import { FIXTURE_PROJECT } from '@tony/shared/fixture';
 import { hashPassword } from '../src/auth/passwords.js';
 import type { Db } from '../src/db/client.js';
 import { eq } from 'drizzle-orm';

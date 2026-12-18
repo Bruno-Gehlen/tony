@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { FIXTURE_PROJECT, demoItemCalc, summarizeProject } from '@tony/shared';
+import { demoItemCalc, summarizeProject } from '@tony/shared';
+import { FIXTURE_PROJECT } from '@tony/shared/fixture';
 import { curvePoints, MAX_CURVE_POINTS } from '../src/services/curve.js';
 import { eq } from 'drizzle-orm';
 import { progressSnapshots, projects } from '../src/db/schema.js';
