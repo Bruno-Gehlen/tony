@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DEMO_PROJECT, demoItemCalc } from '../src/demo.js';
+import { demoItemCalc } from '../src/demo.js';
+import { FIXTURE_PROJECT } from '../src/fixture.js';
 import {
   displayPercent,
   itemDeviationDays,
@@ -11,10 +12,10 @@ import {
   weightedAverage,
 } from '../src/progress.js';
 
-const item = (tag: string) => demoItemCalc(DEMO_PROJECT.items.find((i) => i.tag === tag)!);
+const item = (tag: string) => demoItemCalc(FIXTURE_PROJECT.items.find((i) => i.tag === tag)!);
 const summary = summarizeProject({
-  items: DEMO_PROJECT.items.map(demoItemCalc),
-  zones: DEMO_PROJECT.zones.map((z) => ({ id: z.code })),
+  items: FIXTURE_PROJECT.items.map(demoItemCalc),
+  zones: FIXTURE_PROJECT.zones.map((z) => ({ id: z.code })),
   finalMilestoneDate: '2027-03-19',
   contractDelivery: '2027-03-15',
   today: '2026-12-13',

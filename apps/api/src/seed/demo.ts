@@ -1,4 +1,4 @@
-import { DEMO_PROJECT } from '@tony/shared';
+import { DEMO_PROJECT, type DemoProjectData } from '@tony/shared';
 import type { Db } from '../db/client.js';
 import { insertProjectData } from './insert.js';
 
@@ -6,7 +6,8 @@ import { insertProjectData } from './insert.js';
 export async function seedDemoProject(
   db: Db,
   opts: { accessOrgIds: string[]; leaderIds: string[] },
+  data: DemoProjectData = DEMO_PROJECT,
 ): Promise<{ projectId: string; itemIds: Record<string, string>; stageIds: Record<string, string> }> {
-  const { projectId, itemIds, stageIds } = await insertProjectData(db, DEMO_PROJECT, opts);
+  const { projectId, itemIds, stageIds } = await insertProjectData(db, data, opts);
   return { projectId, itemIds, stageIds };
 }

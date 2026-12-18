@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DEMO_PROJECT, demoItemCalc, summarizeProject } from '@tony/shared';
+import { FIXTURE_PROJECT, demoItemCalc, summarizeProject } from '@tony/shared';
 import { curvePoints, MAX_CURVE_POINTS } from '../src/services/curve.js';
 import { eq } from 'drizzle-orm';
 import { progressSnapshots, projects } from '../src/db/schema.js';
@@ -36,8 +36,8 @@ const curve = async () => {
 describe('curva', () => {
   it('previsão muito distante não gera milhares de pontos', () => {
     const input = {
-      items: DEMO_PROJECT.items.map(demoItemCalc),
-      zones: DEMO_PROJECT.zones.map((z) => ({ id: z.code })),
+      items: FIXTURE_PROJECT.items.map(demoItemCalc),
+      zones: FIXTURE_PROJECT.zones.map((z) => ({ id: z.code })),
       finalMilestoneDate: '2100-12-31',
       contractDelivery: '2027-03-15',
       today: '2026-12-13',

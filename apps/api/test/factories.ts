@@ -1,4 +1,4 @@
-import { DEMO_PROJECT, type DemoProjectData } from '@tony/shared';
+import { FIXTURE_PROJECT, type DemoProjectData } from '@tony/shared';
 import { hashPassword } from '../src/auth/passwords.js';
 import type { Db } from '../src/db/client.js';
 import { eq } from 'drizzle-orm';
@@ -67,9 +67,9 @@ export async function seedWorld(db: Db): Promise<World> {
   const [admin, leader, otherLeader, clientUserA, clientUserB] = rows as [Ref, Ref, Ref, Ref, Ref];
 
   const dataA: DemoProjectData = {
-    ...DEMO_PROJECT,
-    zones: DEMO_PROJECT.zones.filter((z) => ['Z1', 'Z3'].includes(z.code)),
-    items: DEMO_PROJECT.items.filter((i) => ['MR-01', 'CT-01', 'EC-01'].includes(i.tag)),
+    ...FIXTURE_PROJECT,
+    zones: FIXTURE_PROJECT.zones.filter((z) => ['Z1', 'Z3'].includes(z.code)),
+    items: FIXTURE_PROJECT.items.filter((i) => ['MR-01', 'CT-01', 'EC-01'].includes(i.tag)),
   };
   const a = await insertProjectData(db, dataA, {
     accessOrgIds: [clientA.id],
@@ -77,12 +77,12 @@ export async function seedWorld(db: Db): Promise<World> {
     createdBy: admin.id,
   });
 
-  const mr = DEMO_PROJECT.items.find((i) => i.tag === 'MR-01')!;
+  const mr = FIXTURE_PROJECT.items.find((i) => i.tag === 'MR-01')!;
   const dataB: DemoProjectData = {
-    ...DEMO_PROJECT,
+    ...FIXTURE_PROJECT,
     code: '0512',
     name: 'UTM Outra Prefeitura',
-    zones: DEMO_PROJECT.zones.filter((z) => z.code === 'Z1'),
+    zones: FIXTURE_PROJECT.zones.filter((z) => z.code === 'Z1'),
     items: [mr],
     milestones: [],
     pendings: [],

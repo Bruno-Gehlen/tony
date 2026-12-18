@@ -1,4 +1,4 @@
-import { buildDemoStages, type DemoProjectData } from '@tony/shared';
+import type { DemoProjectData } from '@tony/shared';
 import type { Db } from '../db/client.js';
 import {
   checklistTasks,
@@ -26,7 +26,7 @@ export async function insertProjectData(
   opts: { accessOrgIds: string[]; leaderIds: string[]; createdBy?: string },
 ): Promise<InsertedProject> {
   const createdBy = opts.createdBy ?? opts.leaderIds[0];
-  const hasTasks = data.items.some((i) => i.done?.length || i.todo?.length);
+  const hasTasks = data.items.some((i) => i.tasks.length);
   if (hasTasks && !createdBy) throw new Error('insertProjectData: informe createdBy para criar tarefas.');
 
   return db.transaction(async (tx) => {
@@ -74,7 +74,7 @@ export async function insertProjectData(
       const stages = await tx
         .insert(itemStages)
         .values(
-          buildDemoStages(item).map((s) => ({
+          item.stages.map((s) => ({
             itemId,
             position: s.position,
             name: s.name,
@@ -92,17 +92,14 @@ export async function insertProjectData(
         .returning({ id: itemStages.id, position: itemStages.position });
       for (const s of stages) stageIds[`${item.tag}:${s.position}`] = s.id;
 
-      const tasks = [
-        ...(item.done ?? []).map((text) => ({ text, done: true })),
-        ...(item.todo ?? []).map((text) => ({ text, done: false })),
-      ];
+      const tasks = item.tasks;
       if (tasks.length) {
         await tx.insert(checklistTasks).values(
           tasks.map((t, position) => ({
             itemId,
             text: t.text,
             done: t.done,
-            doneAt: t.done ? new Date(`${data.contractDate}T12:00:00Z`) : null,
+            doneAt: t.done ? new Date(`${data.statusDate ?? data.contractDate}T12:00:00Z`) : null,
             doneBy: t.done ? createdBy! : null,
             position,
             createdBy: createdBy!,

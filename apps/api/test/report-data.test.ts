@@ -1,4 +1,4 @@
-import { summarizeProject, type SessionUser } from '@tony/shared';
+import { FIXTURE_PROJECT, summarizeProject, type SessionUser } from '@tony/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -38,7 +38,7 @@ beforeEach(async () => {
   t = await createTestContext();
   w = await seedWorld(t.db);
   await t.db.update(projects).set({ code: 'A-0427' }).where(eq(projects.id, w.projectA.id));
-  demo = await seedDemoProject(t.db, { accessOrgIds: [w.clientA.id], leaderIds: [w.leader.id] });
+  demo = await seedDemoProject(t.db, { accessOrgIds: [w.clientA.id], leaderIds: [w.leader.id] }, FIXTURE_PROJECT);
   // tudo do projeto de demonstração "existe desde o contrato" (o banco grava a hora real)
   await t.db.update(projects).set({ createdAt: ANTES }).where(eq(projects.id, demo.projectId));
   await t.db.update(zones).set({ createdAt: ANTES }).where(eq(zones.projectId, demo.projectId));
