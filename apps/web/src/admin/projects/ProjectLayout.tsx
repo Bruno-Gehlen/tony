@@ -25,19 +25,18 @@ import { DocumentsTab } from '../documents/DocumentsTab';
 import { PhotosTab } from '../photos/PhotosTab';
 import { ItemsTab } from '../items/ItemsTab';
 import { MilestonesTab } from '../milestones/MilestonesTab';
-import { PendingsTab } from '../pendings/PendingsTab';
 import { PlanningTab } from '../planning/PlanningTab';
 import { ReportButton } from '../../report/ReportButton';
+import { DeleteProjectDialog } from './DeleteProjectDialog';
 import { ProjectForm } from './ProjectForm';
 import styles from '../admin.module.css';
 
-export type TabSlug = 'itens' | 'planejamento' | 'marcos' | 'pendencias' | 'fotos' | 'documentos' | 'acesso';
+export type TabSlug = 'itens' | 'planejamento' | 'marcos' | 'fotos' | 'documentos' | 'acesso';
 
 export const PROJECT_TABS: { slug: TabSlug; label: string; roles: Role[] }[] = [
   { slug: 'itens', label: 'Itens e progresso', roles: ['admin', 'leader'] },
   { slug: 'planejamento', label: 'Planejamento', roles: ['admin'] },
   { slug: 'marcos', label: 'Marcos', roles: ['admin', 'leader'] },
-  { slug: 'pendencias', label: 'Pendências do cliente', roles: ['admin', 'leader'] },
   { slug: 'fotos', label: 'Fotos', roles: ['admin', 'leader'] },
   { slug: 'documentos', label: 'Documentos', roles: ['admin', 'leader'] },
   { slug: 'acesso', label: 'Acesso do cliente', roles: ['admin'] },
@@ -61,7 +60,6 @@ const TAB_ELEMENTS: Record<TabSlug, ReactNode> = {
   itens: <ItemsTab />,
   planejamento: <PlanningTab />,
   marcos: <MilestonesTab />,
-  pendencias: <PendingsTab />,
   documentos: <DocumentsTab />,
   fotos: <PhotosTab />,
   acesso: <AccessTab />,
@@ -86,6 +84,7 @@ export function ProjectLayout() {
   const qc = useQueryClient();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const { connected } = useProjectStream(projectId);
 
   const q = useQuery({
@@ -146,6 +145,11 @@ export function ProjectLayout() {
             Editar dados
           </Button>
         )}
+        {canAdmin && (
+          <Button variant="ghost" onClick={() => setDeleting(true)}>
+            Excluir projeto
+          </Button>
+        )}
         <ReportButton projectId={projectId} />
         <a className={styles.linkButton} href={`/p/${project.code}`} target="_blank" rel="noopener noreferrer">
           Ver tela do cliente ↗
@@ -166,6 +170,7 @@ export function ProjectLayout() {
           />
         </Dialog>
       )}
+      {deleting && <DeleteProjectDialog project={project} onClose={() => setDeleting(false)} />}
     </>
   );
 }

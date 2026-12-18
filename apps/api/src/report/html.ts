@@ -182,18 +182,7 @@ ${curveSvg(data.curve, period.start, period.end)}`;
         data.milestones.map((m) => [esc(m.name), formatBR(m.plannedDate), milestoneStatus(m)]),
       )
     : '<p class="muted">Nenhum marco cadastrado.</p>';
-  const pendings = data.pendings.length
-    ? table(
-        [{ t: 'Pendência do cliente' }, { t: 'Responsável' }, { t: 'Prazo' }, { t: 'Situação' }],
-        data.pendings.map((x) => [
-          esc(x.title) + (x.note ? `<br><span class="muted">${esc(x.note)}</span>` : ''),
-          esc(x.owner),
-          formatBR(x.dueDate),
-          x.state === 'open' ? 'Aberta' : 'Resolvida no período',
-        ]),
-      )
-    : '<p class="muted">Nenhuma pendência do cliente.</p>';
-  const ms = `<h2>Marcos e pendências do cliente</h2>${milestones}${pendings}`;
+  const ms = `<h2>Marcos do contrato</h2>${milestones}`;
 
   let feedHtml: string;
   if (data.feed.length === 0) feedHtml = '<p class="muted">Nenhuma atualização registrada no período.</p>';

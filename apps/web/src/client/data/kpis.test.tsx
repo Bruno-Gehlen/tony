@@ -37,9 +37,7 @@ describe('Kpis', () => {
       'Calhas',
     ]);
 
-    const pendings = card('Pendências do cliente');
-    expect(pendings).toHaveTextContent('2');
-    expect(pendings).toHaveTextContent('1 vence em 7 dias');
+    expect(screen.queryByRole('group', { name: 'Pendências do cliente' })).toBeNull();
   });
 
   it('com kpis nulos mostra "—" e não desenha o minigráfico', () => {
@@ -66,9 +64,9 @@ describe('Kpis', () => {
   it('sem obra civil (percent nulo) o cartão não é renderizado; com número, aparece', () => {
     const { rerender } = render(<Kpis kpis={{ ...overviewFixture.kpis, civil: { percent: null, remaining: [] } }} />);
     expect(screen.queryByRole('group', { name: 'Obra civil · galpão' })).toBeNull();
-    expect(screen.getByRole('region', { name: 'Indicadores' }).className).toMatch(/kpisFour/);
+    expect(screen.getByRole('region', { name: 'Indicadores' }).className).toMatch(/kpisThree/);
     rerender(<Kpis kpis={{ ...overviewFixture.kpis, civil: { percent: 0, remaining: [] } }} />);
     expect(card('Obra civil · galpão')).toHaveTextContent('0%');
-    expect(screen.getByRole('region', { name: 'Indicadores' }).className).not.toMatch(/kpisFour/);
+    expect(screen.getByRole('region', { name: 'Indicadores' }).className).not.toMatch(/kpisThree/);
   });
 });

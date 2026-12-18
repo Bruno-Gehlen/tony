@@ -10,7 +10,7 @@ import {
 import { and, asc, desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { loadProject } from '../access/guard.js';
-import { clientPendings, feedEntries, items, organizations, photos, projectAccess } from '../db/schema.js';
+import { feedEntries, items, organizations, photos, projectAccess } from '../db/schema.js';
 import { curvePoints, loadProjectSnapshots } from '../services/curve.js';
 import { fieldSchedule } from '../services/kpis.js';
 import { loadProjectCalc } from '../services/project-data.js';
@@ -40,7 +40,6 @@ export interface ReportData {
   zones: (PeriodPct & { id: string; code: string; name: string; situationToday: Situation | null })[];
   items: (PeriodPct & { id: string; zoneId: string; tag: string; name: string; stageToday: string | null; situationToday: Situation | null })[];
   milestones: { name: string; plannedDate: IsoDate; actualDate: IsoDate | null; forecastDate: IsoDate | null; state: 'done' | 'late' | 'planned' }[];
-  pendings: { title: string; owner: string; dueDate: IsoDate; note: string; state: 'open' | 'resolved_in_period' }[];
   /** ordem de data crescente; `endedAt` em ISO (UTC) */
   feed: { endedAt: string; zoneId: string; itemTag: string; itemName: string; summary: string; clientNote: string | null }[];
   /** até 12, mais recentes primeiro; `date` = taken_at (ou created_at) em ISO (UTC) */
@@ -148,8 +147,7 @@ export async function buildReportData(
           : 'planned') as 'done' | 'late' | 'planned',
     }));
 
-  const [pendingRows, feedRows, photoRows, [factory], clients] = await Promise.all([
-    db.select().from(clientPendings).where(eq(clientPendings.projectId, projectId)).orderBy(asc(clientPendings.dueDate), asc(clientPendings.createdAt)),
+  const [feedRows, photoRows, [factory], clients] = await Promise.all([
     // Mesma fonte do feed do modo Dados (`listFeed`): só `feed_entries`, nunca `item_notes` internas.
     db
       .select({ f: feedEntries, itemName: items.name, itemTag: items.tag, zoneId: items.zoneId })
@@ -185,17 +183,6 @@ export async function buildReportData(
       .where(eq(projectAccess.projectId, projectId))
       .orderBy(asc(organizations.name)),
   ]);
-
-  const pendingsOut: ReportData['pendings'] = [];
-  for (const p of pendingRows) {
-    if (dayOf(p.createdAt) > end) continue;
-    const resolved = p.resolvedAt ? dayOf(p.resolvedAt) : null;
-    let state: 'open' | 'resolved_in_period' | null = null;
-    if (p.status === 'open' || (resolved !== null && resolved > end)) state = 'open';
-    else if (resolved !== null && (start === null || resolved >= start)) state = 'resolved_in_period';
-    // concluída sem `resolved_at` (anterior à coluna) ou resolvida antes do período: fora
-    if (state) pendingsOut.push({ title: p.title, owner: p.owner, dueDate: p.dueDate, note: p.note, state });
-  }
 
   const photosOut: ReportData['photos'] = [];
   for (const { p, itemName } of photoRows) {
@@ -238,7 +225,6 @@ export async function buildReportData(
     zones: zonesOut,
     items: itemsOut,
     milestones: milestonesOut,
-    pendings: pendingsOut,
     feed: feedRows.map(({ f, itemName, itemTag, zoneId }) => ({
       endedAt: f.endedAt.toISOString(),
       zoneId,

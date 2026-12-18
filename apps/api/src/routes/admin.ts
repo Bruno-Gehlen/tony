@@ -22,7 +22,9 @@ import { requireUser } from '../auth/plugin.js';
 import { deleteUserSessions } from '../auth/sessions.js';
 import { sendInvite } from '../auth/tokens.js';
 import {
+  documents,
   organizations,
+  photos,
   projectAccess,
   projectLeaders,
   projects,
@@ -30,6 +32,7 @@ import {
   zones,
 } from '../db/schema.js';
 import { httpError } from '../errors.js';
+import { deleteStorageObjects } from '../services/photos.js';
 
 const IdParams = z.object({ id: z.string() });
 const ProjectParams = z.object({ projectId: z.string() });
@@ -286,6 +289,33 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
       if (!Object.keys(set).length) return { project: toProjectOut(project) };
       const [p] = await db.update(projects).set(set).where(eq(projects.id, project.id)).returning();
       return { project: toProjectOut(p!) };
+    },
+  );
+
+  // Exclui o projeto e tudo o que é dele (zonas, itens, planejamento, histórico, fotos, documentos, acessos).
+  // Os arquivos saem do armazenamento só depois que o banco confirmou a exclusão.
+  r.delete(
+    '/api/projects/:projectId',
+    { schema: { params: ProjectParams, response: { 204: z.null() } } },
+    async (request, reply) => {
+      const project = await loadProject(app, requireUser(request), request.params.projectId, 'admin');
+      const keys = await db.transaction(async (tx) => {
+        const photoKeys = await tx
+          .select({ o: photos.originalKey, t: photos.thumbKey, m: photos.mediumKey })
+          .from(photos)
+          .where(eq(photos.projectId, project.id));
+        const docKeys = await tx
+          .select({ k: documents.storageKey })
+          .from(documents)
+          .where(eq(documents.projectId, project.id));
+        await tx.delete(projects).where(eq(projects.id, project.id));
+        return [
+          ...photoKeys.flatMap((p) => [p.o, p.t, p.m]),
+          ...docKeys.map((d) => d.k),
+        ].filter((k): k is string => !!k);
+      });
+      await deleteStorageObjects(app, keys);
+      return reply.code(204).send(null);
     },
   );
 

@@ -18,12 +18,12 @@ function Kpi({ label, hero, children }: { label: string; hero?: boolean; childre
   );
 }
 
-/** Os indicadores do topo (4 quando o projeto não tem obra civil, senão 5) do modo Dados (§6.2 item 2), direto de `overview.kpis`. */
+/** Os indicadores do topo (3 quando o projeto não tem obra civil, senão 4) do modo Dados (§6.2 item 2), direto de `overview.kpis`. */
 export function Kpis({ kpis }: { kpis: KpiData }) {
-  const { progress, delivery, equipment, civil, pendings } = kpis;
+  const { progress, delivery, equipment, civil } = kpis;
   const hasCivil = civil.percent !== null;
   return (
-    <section aria-label="Indicadores" className={hasCivil ? styles.kpis : `${styles.kpis} ${styles.kpisFour}`}>
+    <section aria-label="Indicadores" className={hasCivil ? styles.kpis : `${styles.kpis} ${styles.kpisThree}`}>
       <Kpi label="Progresso geral" hero>
         <div className={styles.kpiRow}>
           <div>
@@ -61,12 +61,6 @@ export function Kpis({ kpis }: { kpis: KpiData }) {
           )}
         </Kpi>
       )}
-      <Kpi label="Pendências do cliente">
-        <div className={styles.kpiValue}>{pendings.open}</div>
-        <div className={styles.kpiSub}>
-          {pendings.dueIn7Days === 1 ? '1 vence em 7 dias' : `${pendings.dueIn7Days} vencem em 7 dias`}
-        </div>
-      </Kpi>
     </section>
   );
 }

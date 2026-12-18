@@ -47,10 +47,6 @@ function sample(over: Partial<ReportData> = {}): ReportData {
       { name: 'Entrega parcial', plannedDate: '2026-11-20', actualDate: null, forecastDate: null, state: 'late' },
       { name: 'Entrega final', plannedDate: '2027-01-20', actualDate: null, forecastDate: null, state: 'planned' },
     ],
-    pendings: [
-      { title: 'Liberar acesso', owner: 'Prefeitura X', dueDate: '2026-11-25', note: 'Portaria', state: 'open' },
-      { title: 'Aprovar projeto', owner: 'Consórcio Y', dueDate: '2026-11-10', note: '', state: 'resolved_in_period' },
-    ],
     feed: [
       { endedAt: '2026-11-20T15:00:00Z', zoneId: 'z1', itemTag: 'T-01', itemName: 'Galpão', summary: 'Montagem da cobertura', clientNote: 'Tudo certo' },
       { endedAt: '2026-11-10T15:00:00Z', zoneId: 'z1', itemTag: 'T-02', itemName: 'Guarita', summary: 'Fundação concluída', clientNote: null },
@@ -69,7 +65,7 @@ const idx = (h: string, s: string) => {
 describe('renderReportHtml', () => {
   it('traz as seções na ordem', () => {
     const h = renderReportHtml(sample());
-    const order = ['Relatório de andamento', 'Resumo', 'Por zona', 'Marcos e pendências do cliente', 'O que foi feito no período', 'Itens', 'Fotos do período', 'Assinatura'];
+    const order = ['Relatório de andamento', 'Resumo', 'Por zona', 'Marcos do contrato', 'O que foi feito no período', 'Itens', 'Fotos do período', 'Assinatura'];
     const pos = order.map((t) => idx(h, `>${t}<`));
     expect([...pos].sort((a, b) => a - b)).toEqual(pos);
     expect(h).toContain('<html lang="pt-BR">');
@@ -128,7 +124,6 @@ describe('renderReportHtml', () => {
     d.feed[0]!.summary = evil;
     d.feed[0]!.clientNote = evil;
     d.photos[0]!.caption = evil;
-    d.pendings[0]!.note = evil;
     const h = renderReportHtml(d);
     expect(h).toContain('Usina &lt;b&gt;&amp;&quot;x&quot;&lt;/b&gt; 😀');
     expect(h).not.toContain('<b>');

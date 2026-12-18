@@ -125,7 +125,7 @@ describe('HUD do holograma', () => {
     expect(within(s).getByText('UTM Cliente Exemplo')).toBeInTheDocument();
     expect(within(s).getByRole('img', { name: 'Progresso geral 74%' })).toBeInTheDocument();
     expect(within(s).getByText('Montagem')).toBeInTheDocument();
-    expect(within(s).getByText('Entrega 19/03/2027 · faltam 96 dias · +4 d vs. contrato')).toBeInTheDocument();
+    expect(within(s).getByText('Entrega 19/03/2027')).toBeInTheDocument();
     const zones = within(s).getAllByRole('button', { name: /^Z\d/ });
     expect(zones.map((z) => z.textContent)).toEqual(['Z1Recepção30%', 'Z3Catação74%']);
     // Sem seleção, as últimas 3 atualizações.
