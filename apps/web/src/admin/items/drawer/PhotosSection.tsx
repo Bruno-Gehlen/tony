@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PHOTO_CONTENT_TYPES, PHOTO_MAX_BYTES, type PhotoDto, type PhotosResponse } from '@tony/shared';
+import { PHOTO_CONTENT_TYPES, PHOTO_MAX_BYTES, todayInSaoPaulo, type PhotoDto, type PhotosResponse } from '@tony/shared';
 import { api, ApiError, uploadToStorage } from '../../../lib/api';
 import { asApiError, useGroupEntry, type AutosaveStatus } from '../../../lib/autosave';
 import { fmtBytes } from '../../../lib/format';
@@ -37,6 +37,9 @@ interface Props {
 
 const TYPES: readonly string[] = PHOTO_CONTENT_TYPES;
 
+/** Dia (Brasília) em que a foto foi tirada, como `aaaa-mm-dd`; vazio se não houver data. */
+const photoDay = (p: PhotoDto): string => (p.takenAt ? todayInSaoPaulo(new Date(p.takenAt)) : '');
+
 export function validatePhoto(file: File): string | null {
   if (!TYPES.includes(file.type)) return 'Use JPG, PNG ou WebP.';
   if (file.size > PHOTO_MAX_BYTES) return 'Foto maior que 20 MB.';
@@ -54,6 +57,7 @@ export function PhotosSection({ projectId, itemId }: Props) {
   const [viewing, setViewing] = useState<PhotoDto | null>(null);
   const [editCaption, setEditCaption] = useState('');
   const [editOrigin, setEditOrigin] = useState<Origin>('site');
+  const [editDate, setEditDate] = useState('');
   const [deleting, setDeleting] = useState<PhotoDto | null>(null);
   const [dragging, setDragging] = useState(false);
   const ref = useRef<Entry[]>([]);
@@ -177,11 +181,20 @@ export function PhotosSection({ projectId, itemId }: Props) {
     setViewing(p);
     setEditCaption(p.caption ?? '');
     setEditOrigin(p.origin ?? 'site');
+    setEditDate(photoDay(p));
   };
 
   const save = useMutation({
     mutationFn: (p: PhotoDto) =>
-      api(`/api/photos/${p.id}`, { method: 'PATCH', body: { caption: editCaption.trim(), origin: editOrigin } }),
+      api(`/api/photos/${p.id}`, {
+        method: 'PATCH',
+        body: {
+          caption: editCaption.trim(),
+          origin: editOrigin,
+          // Meio-dia em Brasília: o dia escolhido não muda com o fuso.
+          ...(editDate && editDate !== photoDay(p) ? { takenAt: `${editDate}T12:00:00-03:00` } : {}),
+        },
+      }),
     onSuccess: () => {
       setViewing(null);
       refreshPhotos();
@@ -319,13 +332,28 @@ export function PhotosSection({ projectId, itemId }: Props) {
               value={editCaption}
               onChange={(e) => setEditCaption(e.target.value)}
             />
+            <label className={styles.photoDateField}>
+              Tirada em
+              <input
+                className={styles.input}
+                type="date"
+                aria-label="Data da foto"
+                max={todayInSaoPaulo()}
+                value={editDate}
+                onChange={(e) => setEditDate(e.target.value)}
+              />
+            </label>
           </div>
           <div className={ui.actions}>
             <Button variant="ghost" onClick={() => setViewing(null)}>
               Fechar
             </Button>
             <Button
-              disabled={save.isPending || (editCaption.trim() === (viewing.caption ?? '') && editOrigin === (viewing.origin ?? 'site'))}
+              disabled={
+                save.isPending ||
+                !editDate ||
+                (editCaption.trim() === (viewing.caption ?? '') && editOrigin === (viewing.origin ?? 'site') && editDate === photoDay(viewing))
+              }
               onClick={() => save.mutate(viewing)}
             >
               {save.isPending ? 'Salvando…' : 'Salvar'}

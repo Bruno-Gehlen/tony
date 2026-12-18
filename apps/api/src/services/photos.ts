@@ -121,7 +121,7 @@ export async function confirmPhoto(
   });
 }
 
-/** Muda legenda e/ou origem de uma foto pronta. Sem evento no histórico: só avisa as telas abertas. */
+/** Muda legenda, origem e/ou data (quando foi tirada) de uma foto pronta. Sem evento no histórico: só avisa as telas abertas. */
 export async function updatePhoto(app: FastifyInstance, photoId: string, body: PhotoUpdate): Promise<PhotoRow> {
   return transact(app, async (tx) => {
     const [p] = await tx.select().from(photos).where(eq(photos.id, photoId)).for('update');
@@ -129,6 +129,7 @@ export async function updatePhoto(app: FastifyInstance, photoId: string, body: P
     const set: Partial<PhotoRow> = {};
     if (body.caption !== undefined) set.caption = body.caption === '' ? null : body.caption;
     if (body.origin !== undefined) set.origin = body.origin;
+    if (body.takenAt !== undefined) set.takenAt = new Date(body.takenAt);
     const [row] = await tx.update(photos).set(set).where(eq(photos.id, p.id)).returning();
     publishAfterCommit(tx, p.projectId, { type: 'photos', audience: 'all' });
     return row!;

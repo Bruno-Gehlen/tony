@@ -173,6 +173,7 @@ export function PhotosPage() {
                 </button>
                 <div className={styles.cardMeta}>
                   <span>{photoDate(p)}</span>
+                  {p.caption && <span className={styles.cardCaption}>{p.caption}</span>}
                   {p.origin && <span className={styles.origin}>{PHOTO_ORIGIN_LABEL[p.origin]}</span>}
                   <span className={styles.cardItem}>
                     {tagOf(allItems, p.itemId)}

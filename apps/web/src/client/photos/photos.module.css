@@ -11,6 +11,7 @@
 .thumb:focus-visible { outline: 2px solid var(--lime); outline-offset: 2px; }
 .cardMeta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--muted); }
 .origin { color: var(--text); }
+.cardCaption { color: var(--text); overflow-wrap: anywhere; }
 .cardItem { flex-basis: 100%; font-family: var(--font-mono); }
 .more { display: flex; justify-content: center; }
 
