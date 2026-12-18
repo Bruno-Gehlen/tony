@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type BrowserContext, type Locator, type Page } from '@playwright/test';
 
 const PASSWORD = 'demo-tony-1234';
-const STAGE = 'Montagem em campo';
+const STAGE = 'Montagem e instalação';
 const STAGE_NUMBER = `Progresso de ${STAGE} (número)`;
 
 async function login(page: Page, email: string) {
@@ -18,8 +18,8 @@ async function clientSession(
   const context = await browser.newContext(options);
   const page = await context.newPage();
   await login(page, 'cliente@demo.local');
-  // Um só projeto: `/p` abre direto o 0427 (no desktop, no Holograma; no celular, no Dados).
-  await expect(page).toHaveURL(/\/p\/0427/);
+  // Um só projeto: `/p` abre direto o ORIZON (no desktop, no Holograma; no celular, no Dados).
+  await expect(page).toHaveURL(/\/p\/ORIZON/);
   await expect(page.getByRole('group', { name: 'Modo de visualização' })).toBeVisible();
   return { context, page };
 }
@@ -57,7 +57,7 @@ test.describe.configure({ mode: 'serial' });
 test('cliente entra, vê o holograma, clica na cabine e vê o detalhe', async ({ browser }) => {
   const { context, page } = await clientSession(browser);
   await expect(page.getByTestId('holo-canvas')).toBeVisible();
-  await expect(page.locator('[data-holo-label="Z3"]')).toBeVisible();
+  await expect(page.locator('[data-holo-label="Z4"]')).toBeVisible();
   // Visão geral: nenhum rótulo de zona por cima de outro.
   await expect
     .poll(async () => {
@@ -66,41 +66,50 @@ test('cliente entra, vê o holograma, clica na cabine e vê o detalhe', async ({
     })
     .toBe(true);
 
-  await page.getByRole('region', { name: 'Resumo do projeto' }).getByRole('button', { name: /Catação/ }).click();
-  await expect(page).toHaveURL(/zona=Z3/);
-  const label = page.locator('[data-holo-label="CT-01"]');
+  await page.getByRole('region', { name: 'Resumo do projeto' }).getByRole('button', { name: /Classificação/ }).click();
+  await expect(page).toHaveURL(/zona=Z4/);
+  const label = page.locator('[data-holo-label="CB-01"]');
   await expect(label).toBeVisible();
 
+  // A peça fica logo abaixo da âncora do rótulo (sem o deslocamento `--dy` do espalhamento), mas há peças
+  // coladas nela: varre uma pequena grade ao redor até o clique cair em CB-01.
   const center = await settledCenter(label);
-  await page.mouse.click(center.x, center.y + 30);
+  const dy = await label.evaluate((el) => parseFloat(getComputedStyle(el).getPropertyValue('--dy')) || 0);
+  const anchorY = center.y - dy;
+  search: for (let oy = 28; oy <= 48; oy += 4) {
+    for (let ox = 15; ox <= 40; ox += 5) {
+      await page.mouse.click(center.x + ox, anchorY + oy);
+      if (/item=CB-01/.test(page.url())) break search;
+    }
+  }
 
-  await expect(page).toHaveURL(/item=CT-01/);
+  await expect(page).toHaveURL(/item=CB-01/);
   const detail = page.getByRole('region', { name: 'Detalhe do item' });
-  await expect(detail.getByRole('heading', { name: 'Cabine de triagem' })).toBeVisible();
+  await expect(detail.getByRole('heading', { name: 'Classificador balístico 1' })).toBeVisible();
   await expect(detail).toContainText(STAGE);
   await context.close();
 });
 
 test('Ver nos dados → leva à tabela com a linha da cabine destacada', async ({ browser }) => {
   const { context, page } = await clientSession(browser);
-  await page.goto('/p/0427?item=CT-01');
+  await page.goto('/p/ORIZON?item=CB-01');
   const detail = page.getByRole('region', { name: 'Detalhe do item' });
   await detail.getByRole('button', { name: 'Ver nos dados →' }).click();
 
   await expect(page).toHaveURL(/modo=dados/);
-  await expect(page).toHaveURL(/item=CT-01/);
-  await expect(page.locator('tr[data-tag="CT-01"]')).toHaveAttribute('aria-current', 'true');
+  await expect(page).toHaveURL(/item=CB-01/);
+  await expect(page.locator('tr[data-tag="CB-01"]')).toHaveAttribute('aria-current', 'true');
   await context.close();
 });
 
 test('líder muda a etapa da cabine e o holograma do cliente atualiza sem recarregar', async ({ browser }) => {
   const client = await clientSession(browser);
-  await client.page.goto('/p/0427?item=CT-01');
+  await client.page.goto('/p/ORIZON?item=CB-01');
   const detail = client.page.getByRole('region', { name: 'Detalhe do item' });
-  await expect(detail.getByRole('heading', { name: 'Cabine de triagem' })).toBeVisible();
-  await expect(detail).toContainText('74%');
-  const label = client.page.locator('[data-holo-label="CT-01"]');
-  await expect(label).toContainText('74%');
+  await expect(detail.getByRole('heading', { name: 'Classificador balístico 1' })).toBeVisible();
+  await expect(detail).toContainText('35%');
+  const label = client.page.locator('[data-holo-label="CB-01"]');
+  await expect(label).toContainText('35%');
   // Marca na janela: some se a página recarregar. Centro do rótulo: muda se a câmera se mexer.
   await client.page.evaluate(() => {
     (window as unknown as { __semRecarga?: boolean }).__semRecarga = true;
@@ -111,25 +120,25 @@ test('líder muda a etapa da cabine e o holograma do cliente atualiza sem recarr
   const leader = await leaderContext.newPage();
   await login(leader, 'lider@demo.local');
   await expect(leader.getByRole('heading', { name: 'Projetos' })).toBeVisible();
-  await leader.getByRole('row', { name: /0427/ }).getByRole('link').click();
-  await leader.getByRole('row', { name: /CT-01/ }).click();
-  await expect(leader.getByLabel(STAGE_NUMBER)).toHaveValue('60');
+  await leader.getByRole('row', { name: /ORIZON/ }).getByRole('link').click();
+  await leader.getByRole('row', { name: /CB-01/ }).click();
+  await expect(leader.getByLabel(STAGE_NUMBER)).toHaveValue('0');
 
   try {
-    await leader.getByLabel(STAGE_NUMBER).fill('75');
-    await expect(leader.getByLabel('Total do item')).toHaveText('80%');
+    await leader.getByLabel(STAGE_NUMBER).fill('20');
+    await expect(leader.getByLabel('Total do item')).toHaveText('42%');
 
-    await expect(detail).toContainText('80%', { timeout: 7_000 });
-    await expect(label).toContainText('80%');
-    await expect(client.page).toHaveURL(/item=CT-01/);
+    await expect(detail).toContainText('42%', { timeout: 7_000 });
+    await expect(label).toContainText('42%');
+    await expect(client.page).toHaveURL(/item=CB-01/);
     expect(await client.page.evaluate(() => (window as unknown as { __semRecarga?: boolean }).__semRecarga)).toBe(true);
     const after = await settledCenter(label);
     expect(Math.abs(after.x - before.x)).toBeLessThanOrEqual(2);
     expect(Math.abs(after.y - before.y)).toBeLessThanOrEqual(2);
   } finally {
-    // Devolve a etapa ao valor do seed: o painel da fábrica (panel.spec) parte de 60.
-    await leader.getByLabel(STAGE_NUMBER).fill('60');
-    await expect(leader.getByLabel('Total do item')).toHaveText('74%');
+    // Devolve a etapa ao valor do seed: o painel da fábrica (panel.spec) parte de 0.
+    await leader.getByLabel(STAGE_NUMBER).fill('0');
+    await expect(leader.getByLabel('Total do item')).toHaveText('35%');
     await leaderContext.close();
     await client.context.close();
   }
@@ -168,15 +177,15 @@ test('cliente navega para Fotos e Documentos e volta ao Acompanhamento no mesmo 
 
   const tabs = page.getByRole('navigation', { name: 'Abas do projeto' });
   await tabs.getByRole('link', { name: 'Fotos' }).click();
-  await expect(page).toHaveURL(/\/p\/0427\/fotos$/);
+  await expect(page).toHaveURL(/\/p\/ORIZON\/fotos$/);
   await expect(page.getByRole('heading', { name: 'Fotos', level: 1 })).toBeVisible();
 
   await tabs.getByRole('link', { name: 'Documentos' }).click();
-  await expect(page).toHaveURL(/\/p\/0427\/documentos$/);
+  await expect(page).toHaveURL(/\/p\/ORIZON\/documentos$/);
   await expect(page.getByRole('heading', { name: 'Documentos', level: 1 })).toBeVisible();
 
   await tabs.getByRole('link', { name: 'Acompanhamento' }).click();
-  await expect(page).toHaveURL(/\/p\/0427\?modo=dados$/);
+  await expect(page).toHaveURL(/\/p\/ORIZON\?modo=dados$/);
   await expect(page.getByRole('button', { name: 'Dados' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('region', { name: 'Indicadores' })).toBeVisible();
   await context.close();
@@ -187,8 +196,8 @@ test('cliente digitando /p/9999 vê "Projeto não encontrado."', async ({ browse
   await page.goto('/p/9999');
   await expect(page.getByText('Projeto não encontrado.')).toBeVisible();
   await page.getByRole('link', { name: 'Voltar aos meus projetos' }).click();
-  // Um só projeto: `/p` leva de volta ao 0427.
-  await expect(page).toHaveURL(/\/p\/0427/);
+  // Um só projeto: `/p` leva de volta ao ORIZON.
+  await expect(page).toHaveURL(/\/p\/ORIZON/);
   await context.close();
 });
 
@@ -214,7 +223,7 @@ test('tecla D alterna para o modo Dados e o holograma para de renderizar', async
 
 test('celular: "Pintar por" mostra os três botões inteiros e o holograma vai até o fim da tela', async ({ browser }) => {
   const { context, page } = await clientSession(browser, { viewport: { width: 390, height: 844 } });
-  await page.goto('/p/0427?modo=holo');
+  await page.goto('/p/ORIZON?modo=holo');
   const canvas = page.getByTestId('holo-canvas');
   await expect(canvas).toBeVisible();
   const group = page.getByRole('group', { name: 'Pintar por' });

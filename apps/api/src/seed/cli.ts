@@ -1,5 +1,5 @@
 import { DEMO_PROJECT } from '@tony/shared';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { hashPassword } from '../auth/passwords.js';
 import { loadConfig } from '../config.js';
 import { createDb, type Db } from '../db/client.js';
@@ -23,7 +23,16 @@ export const DEMO_USERS = [
   },
 ];
 
-/** Cria organizações, usuários e a usina de demonstração (projeto `DEMO_PROJECT.code`), uma vez só. */
+const DEMO_ORGS = [
+  { name: 'Fábrica (demonstração)', kind: 'factory' as const },
+  { name: 'Cliente Exemplo', kind: 'client' as const },
+];
+
+/**
+ * Cria o projeto de demonstração (`DEMO_PROJECT.code`) uma vez só. Reaproveita as organizações (por nome) e os
+ * usuários (por e-mail) que já existirem — sem alterar nome nem senha — e cria só o que faltar; outros projetos
+ * (como o `0427` da demonstração antiga) ficam como estão.
+ */
 export async function runSeed(db: Db): Promise<{ created: boolean }> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('O seed de demonstração não roda em produção.');
@@ -32,28 +41,31 @@ export async function runSeed(db: Db): Promise<{ created: boolean }> {
   if (existing) return { created: false };
 
   return db.transaction(async (tx) => {
-    const [factory, client] = await tx
-      .insert(organizations)
-      .values([
-        { name: 'Fábrica (demonstração)', kind: 'factory' },
-        { name: 'Cliente Exemplo', kind: 'client' },
-      ])
-      .returning();
+    const orgIds: string[] = [];
+    for (const org of DEMO_ORGS) {
+      const [found] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.name, org.name));
+      orgIds.push(found?.id ?? (await tx.insert(organizations).values(org).returning({ id: organizations.id }))[0]!.id);
+    }
+    const [factoryId, clientId] = orgIds as [string, string];
     const passwordHash = await hashPassword(DEMO_PASSWORD);
-    const rows = await tx
-      .insert(users)
-      .values(
-        DEMO_USERS.map((u) => ({
-          ...u,
-          orgId: u.role === 'client' ? client!.id : factory!.id,
-          passwordHash,
-        })),
-      )
-      .returning({ id: users.id, role: users.role });
-    const leader = rows.find((u) => u.role === 'leader')!;
+    const userIds: Record<string, string> = {};
+    for (const u of DEMO_USERS) {
+      const [found] = await tx
+        .select({ id: users.id })
+        .from(users)
+        .where(sql`lower(${users.email}) = ${u.email.toLowerCase()}`);
+      userIds[u.role] =
+        found?.id ??
+        (
+          await tx
+            .insert(users)
+            .values({ ...u, orgId: u.role === 'client' ? clientId : factoryId, passwordHash })
+            .returning({ id: users.id })
+        )[0]!.id;
+    }
     await seedDemoProject(tx as unknown as Db, {
-      accessOrgIds: [client!.id],
-      leaderIds: [leader.id],
+      accessOrgIds: [clientId],
+      leaderIds: [userIds.leader!],
     });
     return { created: true };
   });

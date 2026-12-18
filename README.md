@@ -17,7 +17,7 @@ pnpm backend
 pnpm dev              # http://localhost:5173
 ```
 
-`pnpm backend` sobe tudo em Docker e fica mostrando o log da API (Ctrl+C só fecha o log; os containers continuam rodando). Na primeira vez a API cria o banco e a **usina de demonstração** (projeto 0427) com três usuários, todos com a senha `demo-tony-1234`: `admin@demo.local`, `lider@demo.local` e `cliente@demo.local`. Nas vezes seguintes os dados continuam onde estavam.
+`pnpm backend` sobe tudo em Docker e fica mostrando o log da API (Ctrl+C só fecha o log; os containers continuam rodando). Na primeira vez a API cria o banco e a **usina de demonstração** (projeto `ORIZON`) com três usuários, todos com a senha `demo-tony-1234`: `admin@demo.local`, `lider@demo.local` e `cliente@demo.local`. Nas vezes seguintes os dados continuam onde estavam.
 
 A API recarrega sozinha quando você edita `apps/api/src`, `apps/api/drizzle` ou `packages/shared/src` (no Windows e no macOS pode levar alguns segundos). Mudou `package.json` ou o lockfile? Rode `pnpm backend` de novo, que reconstrói a imagem.
 
@@ -63,6 +63,15 @@ pnpm prod:stop
 
 Sobe as imagens de produção da API (`apps/api/Dockerfile`) e do site (nginx, `apps/web/Dockerfile`, que serve o estático e repassa `/api` sem buffer para o SSE), com banco e arquivos próprios (não mexe nos dados do desenvolvimento). Um serviço `seed` cria a mesma demonstração na primeira subida.
 
+### Demonstração Orizon
+
+A demonstração é a **UTM Orizon**: 83 peças em 8 setores, com as quatro etapas de cada peça, as datas previstas e o % de fabricação vindos dos dois cronogramas da fábrica (o plano de etapas e o acompanhamento de fabricação). O 3D (`@tony/demo-model`) tem um nó por peça numerada; as peças sem forma no modelo aparecem só no modo Dados.
+
+O seed cria o projeto `ORIZON` uma vez só e reaproveita as organizações e os usuários de demonstração que já existirem (sem mudar nome nem senha), então ele roda também em um banco que já tem a demonstração antiga (projeto `0427`), que fica como estava. Para trocar a demonstração antiga pela nova do zero (**apaga os dados do banco e das fotos da demonstração**):
+
+- no PC: `pnpm backend:reset` e depois `pnpm backend`;
+- na VPS: `docker compose -f infra/docker-compose.prod.yml down -v` e depois `pnpm prod`.
+
 ### Web (painel)
 
 ```sh
@@ -76,7 +85,7 @@ Em desenvolvimento a API usa `COOKIE_SECURE=false` (já no compose e no `.env.ex
 
 Com `pnpm backend` e `pnpm dev` rodando, entre com `cliente@demo.local` (senha `demo-tony-1234`) em `http://localhost:5173/entrar`. Rotas:
 
-- `/p`: projetos que o usuário pode ver; com um só, abre direto nele (`/p/0427` na demonstração).
+- `/p`: projetos que o usuário pode ver; com um só, abre direto nele (`/p/ORIZON` na demonstração).
 - `/p/:codigo`: aba **Acompanhamento**, com os modos **Holograma** e **Dados**. O estado fica na URL (`?modo=dados&item=CT-01&zona=Z3&pintar=status`): recarregar, voltar e compartilhar o link mostram a mesma coisa.
 - `/p/:codigo/fotos` e `/p/:codigo/documentos`: abas **Fotos** e **Documentos**. Voltar pela aba Acompanhamento reabre o mesmo modo.
 - Código inexistente ou de outra organização (ex.: `/p/9999`): "Projeto não encontrado."
@@ -89,8 +98,8 @@ Até a Fase 2, o holograma mostra a **usina de demonstração** (`@tony/demo-mod
 
 O ambiente de testes automáticos não tem GPU nem rede real, então estas duas conferências são feitas à mão, num notebook comum:
 
-- **Holograma a ≥ 30 fps em 1080p com vídeo integrado:** abra `/p/0427` no Chrome em tela cheia a 1920 × 1080, abra o DevTools → menu ⋮ → More tools → **Rendering** → marque **Frame Rendering Stats** e observe o contador de quadros por uns 30 s, girando e clicando nas peças. Deve ficar em 30 fps ou mais.
-- **Tela do cliente interativa em < 3 s a 20 Mbps:** com o build de produção (`pnpm --filter @tony/web build` + `vite preview` ou a imagem nginx), rode o **Lighthouse** (DevTools → Lighthouse, modo Navigation) com a limitação de rede ajustada para cerca de 20 Mbps, ou use o throttling do DevTools (aba Network → perfil personalizado de 20 Mbps) e recarregue `/p/0427` sem cache. O tempo até a tela ficar interativa (Time to Interactive / o holograma respondendo ao clique) deve ser menor que 3 s.
+- **Holograma a ≥ 30 fps em 1080p com vídeo integrado:** abra `/p/ORIZON` no Chrome em tela cheia a 1920 × 1080, abra o DevTools → menu ⋮ → More tools → **Rendering** → marque **Frame Rendering Stats** e observe o contador de quadros por uns 30 s, girando e clicando nas peças. Deve ficar em 30 fps ou mais.
+- **Tela do cliente interativa em < 3 s a 20 Mbps:** com o build de produção (`pnpm --filter @tony/web build` + `vite preview` ou a imagem nginx), rode o **Lighthouse** (DevTools → Lighthouse, modo Navigation) com a limitação de rede ajustada para cerca de 20 Mbps, ou use o throttling do DevTools (aba Network → perfil personalizado de 20 Mbps) e recarregue `/p/ORIZON` sem cache. O tempo até a tela ficar interativa (Time to Interactive / o holograma respondendo ao clique) deve ser menor que 3 s.
 
 ### Testes ponta a ponta do painel (Playwright)
 
