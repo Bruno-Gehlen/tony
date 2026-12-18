@@ -36,7 +36,7 @@ status, marcos e mapeamento 3D — elas são os valores exatos a usar).
   ` (em andamento)` para A e ` (incompleto)` para I; C = tarefa concluída.
 - Projeto: código `ORIZON`, nome `UTM Orizon`, cidade `A informar`, UF `--`, início 2025-03-30, entrega
   2027-05-30, situação `manufacturing`, data dos status 2026-12-08, sem pendências, os 6 marcos da spec.
-- Tags, nomes, setores, ordem e status das 50 peças: exatamente as tabelas da spec.
+- Tags, nomes, setores, ordem e status das 83 peças: exatamente as tabelas da spec.
 - Os números já fixados nos testes de cálculo (63%, Catação 55%, Cabine 74% etc.) não mudam: esses testes
   passam a usar `FIXTURE_PROJECT`.
 - Comandos de verificação (Postgres local na 5432):
