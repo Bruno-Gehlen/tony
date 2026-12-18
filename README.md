@@ -67,7 +67,7 @@ Sobe as imagens de produção da API (`apps/api/Dockerfile`) e do site (nginx, `
 
 A demonstração é a **UTM Orizon**: 83 peças em 8 setores, com as quatro etapas de cada peça, as datas previstas e o % de fabricação vindos dos dois cronogramas da fábrica (o plano de etapas e o acompanhamento de fabricação). O 3D (`@tony/demo-model`) tem um nó por peça numerada; as peças sem forma no modelo aparecem só no modo Dados.
 
-O seed cria o projeto `ORIZON` uma vez só e reaproveita as organizações e os usuários de demonstração que já existirem (sem mudar nome nem senha), então ele roda também em um banco que já tem a demonstração antiga (projeto `0427`), que fica como estava. Para trocar a demonstração antiga pela nova do zero (**apaga os dados do banco e das fotos da demonstração**):
+O seed cria o projeto `ORIZON` uma vez só e reaproveita as organizações e os usuários de demonstração que já existirem (sem mudar nome nem senha), então ele roda também em um banco que já tem a demonstração antiga (projeto `0427`), que fica como estava: os dados dele ficam, mas o holograma dele deixa de corresponder, porque o 3D agora é o da Orizon. Para ver uma demonstração coerente, troque a antiga pela nova do zero (**apaga os dados do banco e das fotos da demonstração**):
 
 - no PC: `pnpm backend:reset` e depois `pnpm backend`;
 - na VPS: `docker compose -f infra/docker-compose.prod.yml down -v` e depois `pnpm prod`.
@@ -86,7 +86,7 @@ Em desenvolvimento a API usa `COOKIE_SECURE=false` (já no compose e no `.env.ex
 Com `pnpm backend` e `pnpm dev` rodando, entre com `cliente@demo.local` (senha `demo-tony-1234`) em `http://localhost:5173/entrar`. Rotas:
 
 - `/p`: projetos que o usuário pode ver; com um só, abre direto nele (`/p/ORIZON` na demonstração).
-- `/p/:codigo`: aba **Acompanhamento**, com os modos **Holograma** e **Dados**. O estado fica na URL (`?modo=dados&item=CT-01&zona=Z3&pintar=status`): recarregar, voltar e compartilhar o link mostram a mesma coisa.
+- `/p/:codigo`: aba **Acompanhamento**, com os modos **Holograma** e **Dados**. O estado fica na URL (`?modo=dados&item=CB-01&zona=Z4&pintar=status`): recarregar, voltar e compartilhar o link mostram a mesma coisa.
 - `/p/:codigo/fotos` e `/p/:codigo/documentos`: abas **Fotos** e **Documentos**. Voltar pela aba Acompanhamento reabre o mesmo modo.
 - Código inexistente ou de outra organização (ex.: `/p/9999`): "Projeto não encontrado."
 
