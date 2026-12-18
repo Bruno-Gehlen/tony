@@ -1,5 +1,4 @@
 import {
-  STAGE_TEMPLATES,
   daysBetween,
   itemForecastEnd,
   maxDate,
@@ -38,14 +37,25 @@ export function pendingFlags(p: Pick<PendingRow, 'status' | 'dueDate'>, today: I
   return { dueSoon: days >= 0 && days <= DUE_SOON_DAYS, overdue: days < 0 };
 }
 
-/** Uma barra por etapa do modelo de equipamento, mais "Concluído" (etapa atual nula). */
+/**
+ * Uma barra por etapa das peças de equipamento do projeto (nomes distintos, na ordem da posição da etapa;
+ * empate: ordem de aparição), mais "Concluído" (etapa atual nula).
+ */
 export function stageFunnel(items: ItemCalc[], summary: ProjectSummary): OverviewResponse['stageFunnel'] {
-  const labels = [...STAGE_TEMPLATES.equipment.stages.map((s) => s.name), FUNNEL_DONE_LABEL];
-  const bars = labels.map((label) => ({ label, count: 0, itemIds: [] as string[] }));
-  for (const it of items) {
-    if (it.kind !== 'equipment') continue;
+  const equipment = items.filter((it) => it.kind === 'equipment');
+  const seen: { name: string; position: number; order: number }[] = [];
+  for (const it of equipment) {
+    it.stages.forEach((st, position) => {
+      const name = st.name;
+      if (name && !seen.some((s) => s.name === name)) seen.push({ name, position, order: seen.length });
+    });
+  }
+  seen.sort((a, b) => a.position - b.position || a.order - b.order);
+  const bars = [...seen.map((s) => s.name), FUNNEL_DONE_LABEL].map((label) => ({ label, count: 0, itemIds: [] as string[] }));
+  for (const it of equipment) {
     const current = summary.items.find((s) => s.id === it.id)?.currentStage ?? null;
-    const bar = bars[current === null ? bars.length - 1 : current];
+    const name = current === null ? FUNNEL_DONE_LABEL : it.stages[current]?.name;
+    const bar = bars.find((b) => b.label === name);
     if (!bar) continue;
     bar.count += 1;
     bar.itemIds.push(it.id);

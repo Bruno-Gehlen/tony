@@ -58,8 +58,15 @@ describe('Kpis', () => {
     expect(card('Progresso geral')).not.toHaveTextContent('p.p.');
     expect(card('Entrega prevista')).not.toHaveTextContent(/\d{2}\/\d{2}\/\d{4}/);
     expect(card('Entrega prevista')).toHaveTextContent('—');
-    expect(card('Obra civil · galpão')).toHaveTextContent('—');
+    expect(screen.queryByRole('group', { name: 'Obra civil · galpão' })).toBeNull();
     expect(container.querySelector('svg')).toBeNull();
     expect(container.innerHTML).not.toContain('NaN');
+  });
+
+  it('sem obra civil (percent nulo) o cartão não é renderizado; com número, aparece', () => {
+    const { rerender } = render(<Kpis kpis={{ ...overviewFixture.kpis, civil: { percent: null, remaining: [] } }} />);
+    expect(screen.queryByRole('group', { name: 'Obra civil · galpão' })).toBeNull();
+    rerender(<Kpis kpis={{ ...overviewFixture.kpis, civil: { percent: 0, remaining: [] } }} />);
+    expect(card('Obra civil · galpão')).toHaveTextContent('0%');
   });
 });

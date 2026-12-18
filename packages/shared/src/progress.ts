@@ -2,6 +2,8 @@ import { daysBetween, maxDate, type IsoDate } from './dates.js';
 import { ATTENTION_MAX_DAYS, type ItemKind, type Situation, type VisualState } from './constants.js';
 
 export interface StageCalc {
+  /** nome da etapa (usado pelo funil por etapa) */
+  name?: string;
   weight: number;
   percent: number;
   plannedStart: IsoDate | null;
