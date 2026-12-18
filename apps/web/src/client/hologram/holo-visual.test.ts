@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { visualParams } from './holo-visual';
+import { ZONE_PALETTE, visualParams } from './holo-visual';
+import { zoneColor } from './zone-colors';
 
 const calm = { hovered: false, dimmed: false };
 
@@ -16,8 +17,15 @@ describe('visualParams', () => {
     expect(visualParams('tested', 'status', 0, calm).color).toBe('#c8e54a');
     expect(visualParams('context', 'status', 0, calm).color).toBe('#68806f');
     expect(visualParams('assembled', 'zona', 2, calm).color).toBe('#9d84ea');
-    expect(visualParams('assembled', 'zona', 7, calm).color).toBe('#5aa8e8');
+    expect(visualParams('assembled', 'zona', 8, calm).color).toBe(ZONE_PALETTE[0]);
     expect(visualParams('context', 'zona', 2, calm).color).toBe('#68806f');
+  });
+  it('as 8 zonas da Orizon têm cores distintas, no modo Zona e na legenda', () => {
+    const viaVisual = Array.from({ length: 8 }, (_, i) => visualParams('assembled', 'zona', i, calm).color);
+    const viaLegend = Array.from({ length: 8 }, (_, i) => zoneColor(i));
+    expect(new Set(viaVisual).size).toBe(8);
+    expect(viaLegend).toEqual(viaVisual);
+    expect(ZONE_PALETTE.length).toBeGreaterThanOrEqual(8);
   });
   it('hovered soma 0.15 ao fill e põe edge em 1, limitado a 1', () => {
     const h = visualParams('translucent', 'status', 0, { hovered: true, dimmed: false });

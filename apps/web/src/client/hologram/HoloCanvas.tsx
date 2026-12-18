@@ -673,7 +673,7 @@ function Labels({
 // ---------------------------------------------------------------- canvas
 
 function zoneColor(paint: PaintMode, index: number): string {
-  return paint === 'zona' ? ZONE_PALETTE[((index % 6) + 6) % 6]! : LIME;
+  return paint === 'zona' ? ZONE_PALETTE[((index % ZONE_PALETTE.length) + ZONE_PALETTE.length) % ZONE_PALETTE.length]! : LIME;
 }
 
 /** Holograma em Three.js (§6.1): o único arquivo com WebGL. */
