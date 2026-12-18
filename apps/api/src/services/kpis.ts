@@ -39,10 +39,11 @@ export function pendingFlags(p: Pick<PendingRow, 'status' | 'dueDate'>, today: I
 
 /**
  * Uma barra por etapa das peças de equipamento do projeto (nomes distintos, na ordem da posição da etapa;
- * empate: ordem de aparição), mais "Concluído" (etapa atual nula).
+ * empate: ordem de aparição), mais "Concluído" (etapa atual nula). Sem equipamento, nenhuma barra.
  */
 export function stageFunnel(items: ItemCalc[], summary: ProjectSummary): OverviewResponse['stageFunnel'] {
   const equipment = items.filter((it) => it.kind === 'equipment');
+  if (equipment.length === 0) return [];
   const seen: { name: string; position: number; order: number }[] = [];
   for (const it of equipment) {
     it.stages.forEach((st, position) => {

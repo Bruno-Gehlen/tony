@@ -54,7 +54,16 @@ describe('funil por etapa', () => {
     expect(labels).toEqual(['Projeto', 'Fabricação', 'Transporte', 'Montagem em campo', 'Testes', 'Concluído']);
   });
 
-  it('sem peça de equipamento só há a barra Concluído', () => {
-    expect(funnelOf([])).toEqual([['Concluído', 0]]);
+  it('sem peça de equipamento não há barras (o painel mostra o estado vazio)', () => {
+    expect(funnelOf([])).toEqual([]);
+  });
+
+  it('projeto misto (5 etapas antigas + 4 novas) mantém as barras de cada modelo, Concluído por último', () => {
+    const old5 = FIXTURE_PROJECT.items.filter((i) => i.tag === 'CT-01').map(demoItemCalc);
+    const labels = funnelOf([...old5, item4('N', [100, 0, 0, 0])]).map(([l]) => l);
+    expect(labels.at(-1)).toBe('Concluído');
+    expect(labels).toContain('Transporte e mobilização');
+    expect(labels).toContain('Montagem em campo');
+    expect(new Set(labels).size).toBe(labels.length);
   });
 });
