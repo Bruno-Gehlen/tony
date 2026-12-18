@@ -2,7 +2,7 @@ import { DEMO_PROJECT, type DemoProjectData } from '@tony/shared';
 import type { Db } from '../db/client.js';
 import { insertProjectData } from './insert.js';
 
-/** Cria a usina de demonstração (a dos esboços) com o acesso e os líderes informados. */
+/** Cria a usina de demonstração (a Orizon oficial) com o acesso e os líderes informados. */
 export async function seedDemoProject(
   db: Db,
   opts: { accessOrgIds: string[]; leaderIds: string[] },

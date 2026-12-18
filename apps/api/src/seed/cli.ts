@@ -29,8 +29,8 @@ const DEMO_ORGS = [
 ];
 
 /**
- * Cria o projeto de demonstração (`DEMO_PROJECT.code`) uma vez só. Reaproveita as organizações (por nome) e os
- * usuários (por e-mail) que já existirem — sem alterar nome nem senha — e cria só o que faltar; outros projetos
+ * Cria o projeto de demonstração (`DEMO_PROJECT.code`) uma vez só. Reaproveita os usuários (por e-mail) e as
+ * organizações deles (ou, sem o usuário, por nome) que já existirem — sem alterar nome nem senha — e cria só o que faltar; outros projetos
  * (como o `0427` da demonstração antiga) ficam como estão.
  */
 export async function runSeed(db: Db): Promise<{ created: boolean }> {
@@ -41,21 +41,28 @@ export async function runSeed(db: Db): Promise<{ created: boolean }> {
   if (existing) return { created: false };
 
   return db.transaction(async (tx) => {
-    const orgIds: string[] = [];
-    for (const org of DEMO_ORGS) {
-      const [found] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.name, org.name));
-      orgIds.push(found?.id ?? (await tx.insert(organizations).values(org).returning({ id: organizations.id }))[0]!.id);
-    }
-    const [factoryId, clientId] = orgIds as [string, string];
     const passwordHash = await hashPassword(DEMO_PASSWORD);
-    const userIds: Record<string, string> = {};
+    const existingUsers: Record<string, { id: string; orgId: string }> = {};
     for (const u of DEMO_USERS) {
       const [found] = await tx
-        .select({ id: users.id })
+        .select({ id: users.id, orgId: users.orgId })
         .from(users)
         .where(sql`lower(${users.email}) = ${u.email.toLowerCase()}`);
+      if (found) existingUsers[u.role] = found;
+    }
+    // A organização vem do usuário demo que já existe (mesmo renomeada); só sem ele busca por nome ou cria.
+    const orgFor = async (kind: 'factory' | 'client', roles: readonly string[]): Promise<string> => {
+      for (const role of roles) if (existingUsers[role]) return existingUsers[role]!.orgId;
+      const org = DEMO_ORGS.find((o) => o.kind === kind)!;
+      const [found] = await tx.select({ id: organizations.id }).from(organizations).where(eq(organizations.name, org.name));
+      return found?.id ?? (await tx.insert(organizations).values(org).returning({ id: organizations.id }))[0]!.id;
+    };
+    const factoryId = await orgFor('factory', ['admin', 'leader']);
+    const clientId = await orgFor('client', ['client']);
+    const userIds: Record<string, string> = {};
+    for (const u of DEMO_USERS) {
       userIds[u.role] =
-        found?.id ??
+        existingUsers[u.role]?.id ??
         (
           await tx
             .insert(users)

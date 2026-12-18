@@ -63,4 +63,48 @@ describe('runSeed', () => {
     const leaders = await t.db.select().from(projectLeaders).where(eq(projectLeaders.projectId, orizon!.id));
     expect(leaders.map((l) => l.userId)).toEqual([oldLeader.id]);
   });
+
+  it('estado parcial: organizações e dois usuários existem, falta o cliente — cria o cliente na organização existente', async () => {
+    const [factory, client] = await t.db
+      .insert(organizations)
+      .values([
+        { name: 'Fábrica (demonstração)', kind: 'factory' },
+        { name: 'Cliente Exemplo', kind: 'client' },
+      ])
+      .returning();
+    const passwordHash = await hashPassword('x');
+    await t.db
+      .insert(users)
+      .values(DEMO_USERS.filter((u) => u.role !== 'client').map((u) => ({ ...u, orgId: factory!.id, passwordHash })));
+
+    expect(await runSeed(t.db)).toEqual({ created: true });
+
+    expect(await t.db.select().from(organizations)).toHaveLength(2);
+    const [created] = await t.db.select().from(users).where(eq(users.email, 'cliente@demo.local'));
+    expect(created!.orgId).toBe(client!.id);
+    const [orizon] = await t.db.select().from(projects).where(eq(projects.code, 'ORIZON'));
+    const access = await t.db.select().from(projectAccess).where(eq(projectAccess.projectId, orizon!.id));
+    expect(access.map((a) => a.orgId)).toEqual([client!.id]);
+  });
+
+  it('organização do cliente renomeada: o acesso vai para a organização do usuário cliente, sem criar outra', async () => {
+    const [factory, client] = await t.db
+      .insert(organizations)
+      .values([
+        { name: 'Fábrica (demonstração)', kind: 'factory' },
+        { name: 'Prefeitura de Teste', kind: 'client' },
+      ])
+      .returning();
+    const passwordHash = await hashPassword('x');
+    await t.db
+      .insert(users)
+      .values(DEMO_USERS.map((u) => ({ ...u, orgId: u.role === 'client' ? client!.id : factory!.id, passwordHash })));
+
+    expect(await runSeed(t.db)).toEqual({ created: true });
+
+    expect(await t.db.select().from(organizations)).toHaveLength(2);
+    const [orizon] = await t.db.select().from(projects).where(eq(projects.code, 'ORIZON'));
+    const access = await t.db.select().from(projectAccess).where(eq(projectAccess.projectId, orizon!.id));
+    expect(access.map((a) => a.orgId)).toEqual([client!.id]);
+  });
 });
