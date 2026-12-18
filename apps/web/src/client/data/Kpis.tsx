@@ -47,7 +47,7 @@ export function Kpis({ kpis }: { kpis: KpiData }) {
         <div className={styles.kpiValue}>
           {equipment.assembled} <small>de {equipment.total}</small>
         </div>
-        <div className={styles.kpiSub}>{`${equipment.assembling} em montagem · ${equipment.inTransit} a caminho`}</div>
+        <div className={styles.kpiSub}>{`${equipment.assembling} em montagem · ${equipment.inTransit} fabricados`}</div>
       </Kpi>
       {hasCivil && (
         <Kpi label="Obra civil · galpão">

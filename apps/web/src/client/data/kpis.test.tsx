@@ -27,7 +27,7 @@ describe('Kpis', () => {
 
     const equipment = card('Equipamentos montados');
     expect(equipment).toHaveTextContent('3 de 12');
-    expect(equipment).toHaveTextContent('2 em montagem · 4 a caminho');
+    expect(equipment).toHaveTextContent('2 em montagem · 4 fabricados');
 
     const civil = card('Obra civil · galpão');
     expect(civil).toHaveTextContent('40%');
