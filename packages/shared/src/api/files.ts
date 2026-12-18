@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const PHOTO_MAX_BYTES = 20 * 1024 * 1024;
-export const DOCUMENT_MAX_BYTES = 100 * 1024 * 1024;
+export const DOCUMENT_MAX_BYTES = 25 * 1024 * 1024;
 export const PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
 export const DOCUMENT_CONTENT_TYPES = [
   'application/pdf',

@@ -16,10 +16,13 @@ services:
       timeout: 3s
       retries: 10
 
+  # MinIO: só para quem quiser testar o armazenamento em S3 (STORAGE=s3). Por padrão fotos e documentos
+  # ficam no próprio Postgres e o MinIO nem sobe; para subi-lo: `--profile s3`.
   # A MinIO deixou de publicar imagens no Docker Hub (minio/minio e minio/mc não existem mais).
   # pgsty/minio e pgsty/mc são builds da comunidade do mesmo código, com a versão fixada.
   minio:
     image: pgsty/minio:RELEASE.2026-08-04T00-00-00Z
+    profiles: ['s3']
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: tony
@@ -32,6 +35,7 @@ services:
 
   # Espera o MinIO responder e cria o bucket `tony` (se já existir, não faz nada).
   minio-init:
+    profiles: ['s3']
     image: pgsty/mc:RELEASE.2026-12-07T07-00-00Z
     depends_on:
       - minio

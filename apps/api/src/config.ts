@@ -5,6 +5,10 @@ export interface Config {
   webOrigin: string;
   port: number;
   cookieSecure: boolean;
+  /** Onde ficam fotos e documentos: no próprio Postgres (padrão) ou num S3/MinIO. */
+  storage: 'postgres' | 's3';
+  /** Segredo dos links de arquivo do Postgres; vazio = aleatório a cada subida (links valem 10 min). */
+  filesSecret?: string;
   s3: {
     /** Endereço que a API usa para falar com o S3/MinIO (ex.: `http://minio:9000` dentro do Docker). */
     endpoint: string;
@@ -54,6 +58,8 @@ const envSchema = z.object({
   WEB_ORIGIN: z.string().default('http://localhost:5173'),
   PORT: z.coerce.number().int().default(3000),
   COOKIE_SECURE: boolString(true),
+  STORAGE: z.enum(['postgres', 's3']).default('postgres'),
+  FILES_SECRET: z.string().optional(),
   S3_ENDPOINT: z.string().default('http://localhost:9000'),
   S3_PUBLIC_ENDPOINT: z.string().optional(),
   S3_REGION: z.string().default('us-east-1'),
@@ -75,6 +81,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     webOrigin: e.WEB_ORIGIN,
     port: e.PORT,
     cookieSecure: e.COOKIE_SECURE,
+    storage: e.STORAGE,
+    filesSecret: e.FILES_SECRET || undefined,
     s3: {
       endpoint: e.S3_ENDPOINT,
       publicEndpoint: e.S3_PUBLIC_ENDPOINT || e.S3_ENDPOINT,

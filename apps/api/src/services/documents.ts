@@ -37,7 +37,7 @@ export async function requestDocumentUpload(
   if (!(DOCUMENT_CONTENT_TYPES as readonly string[]).includes(body.contentType)) {
     throw httpError(415, 'unsupported_type', 'Formato não aceito.');
   }
-  if (body.size > DOCUMENT_MAX_BYTES) throw httpError(413, 'too_large', 'Documento maior que 100 MB.');
+  if (body.size > DOCUMENT_MAX_BYTES) throw httpError(413, 'too_large', 'Documento maior que 25 MB.');
   const { db, storage } = app.deps;
   const [row] = await db
     .insert(documents)
@@ -68,7 +68,7 @@ export async function confirmDocument(app: FastifyInstance, documentId: string):
   if (!head) throw httpError(400, 'upload_missing', 'Envio do documento não encontrado. Tente de novo.');
   if (head.size > DOCUMENT_MAX_BYTES) {
     await storage.delete(doc.storageKey);
-    throw httpError(413, 'too_large', 'Documento maior que 100 MB.');
+    throw httpError(413, 'too_large', 'Documento maior que 25 MB.');
   }
   // `status = 'pending'` na condição: confirmações simultâneas não publicam duas vezes.
   const [ready] = await db

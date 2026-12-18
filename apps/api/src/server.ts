@@ -6,6 +6,8 @@ import { ensureStageTemplates } from './db/templates.js';
 import { startScheduler } from './jobs/scheduler.js';
 import { createSmtpMailer } from './mail/mailer.js';
 import { createPgBus } from './realtime/pg-bus.js';
+import { randomBytes } from 'node:crypto';
+import { createPgStorage } from './storage/postgres.js';
 import { createS3Storage } from './storage/s3.js';
 
 const config = loadConfig();
@@ -17,7 +19,10 @@ const app = await buildApp({
   config,
   db,
   bus,
-  storage: createS3Storage(config.s3),
+  storage:
+    config.storage === 's3'
+      ? createS3Storage(config.s3)
+      : createPgStorage(db, { secret: config.filesSecret ?? randomBytes(32) }),
   mailer: createSmtpMailer(config.smtpUrl, config.mailFrom),
 });
 const scheduler = await startScheduler(config, db);

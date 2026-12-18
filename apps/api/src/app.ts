@@ -16,6 +16,7 @@ import { spreadsheetRoutes } from './routes/spreadsheet.js';
 import { reportRoutes } from './routes/report.js';
 import { baselineRoutes } from './routes/baseline.js';
 import { streamRoutes } from './realtime/stream.js';
+import { storedFileRoutes } from './routes/stored-files.js';
 import type { Config } from './config.js';
 import type { Db } from './db/client.js';
 import { httpError, registerErrorHandling } from './errors.js';
@@ -23,6 +24,7 @@ import { createMemoryMailer, type Mailer } from './mail/mailer.js';
 import { createLocalBus, type Bus } from './realtime/bus.js';
 import { createChromiumRenderer, type PdfRenderer } from './report/pdf.js';
 import { createMemoryStorage } from './storage/memory.js';
+import { isPgStorage } from './storage/postgres.js';
 import type { Storage } from './storage/storage.js';
 
 export interface AppDeps {
@@ -99,6 +101,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   await app.register(reportRoutes);
   await app.register(baselineRoutes);
   await app.register(streamRoutes);
+  if (isPgStorage(app.deps.storage)) await app.register(storedFileRoutes, { storage: app.deps.storage });
 
   app.get('/api/health', async () => {
     await deps.db.execute(sql`select 1`);
