@@ -30,7 +30,7 @@ const PROJECT_CONTEXT_OPACITY = 0.42;
 /** Arestas no modo "Projeto": a cor da peça puxada para este tom claro, legível sobre o fundo escuro. */
 export const PROJECT_EDGE = '#e6ede8';
 
-export const ZONE_PALETTE = ['#b9c6be', '#5aa8e8', '#9d84ea', '#45d3c0', '#e3b33a', '#e0735a', '#e58fb5', '#8cc66a'] as const;
+export const ZONE_PALETTE = ['#b9c6be', '#5aa8e8', '#9d84ea', '#45d3c0', '#e3b33a', '#e0735a', '#e58fb5', '#8cc66a', '#c9a27a'] as const;
 
 type Base = Omit<VisualParams, 'color' | 'project'>;
 

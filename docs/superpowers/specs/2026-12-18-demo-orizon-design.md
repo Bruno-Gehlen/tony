@@ -94,9 +94,9 @@ projeto" do Notion (vazia) é ignorada.
 | Z5 Separação de metais | SM-01..03 | Separador magnético n | C C C C C C C C C | 100 |
 | Z5 | ES-01..03 | Estrutura separador magnético n | A N N N X X X X X | 13 |
 | Z5 | SA-01 | Separador de alumínio | C C C C C C C C C | 100 |
-| Z6 Aspiração de filmes | TF-01..03 | Tubulação sucção filme n | C C C N X X X X X | 75 |
-| Z6 | VF-01..04 | Ventilador sucção plástico filme n | C C C C C X C C C | 100 |
-| Z6 | VS-01..03 | Ventilador de sucção n | C C C C C X C C C | 100 |
+| Z6 Aspiração de filmes | TF-01..03 | Tubulação suspensão pneumática filme n | C C C N X X X X X | 75 |
+| Z6 | VF-01..04 | Ventilador suspensão pneumática plástico filme n | C C C C C X C C C | 100 |
+| Z6 | VS-01..03 | Ventilador de suspensão pneumática n | C C C C C X C C C | 100 |
 | Z6 | VI-01..03 | Ventilador de insuflamento n | C C C C C X C C C | 100 |
 | Z6 | VD-01..03 | Válvula de descarga n | C C C C C X C C C | 100 |
 | Z6 | VP-01 | Válvula descarga pratos distribuidores | C C C C N X C C C | 88 |
@@ -108,7 +108,7 @@ projeto" do Notion (vazia) é ignorada.
 | Z7 | TG-01 | Transportes coletores gerais | C N N N N N N N N | 11 |
 | Z7 | TX-01 | Transferências | A N N N X X N X X | 10 |
 | Z7 | CV-01 | Cavaletes esteira | A N N N X X N X X | 10 |
-| Z8 Estruturas e elétrica | GA-01..04 | Gaiola n | C N N X X X X X X | 33 |
+| Z8 Armazenamento | GA-01..04 | Gaiola de armazenamento n | C N N X X X X X X | 33 |
 | Z8 | PN-01 | Painel elétrico | A X X X X X N N X | 17 |
 | Z8 | IE-01 | Instalação elétrica | A X X X X X N N X | 17 |
 

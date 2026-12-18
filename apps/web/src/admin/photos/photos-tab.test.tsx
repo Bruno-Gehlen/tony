@@ -84,3 +84,41 @@ describe('Editar foto', () => {
     await waitFor(() => expect(screen.queryByLabelText('Legenda da foto')).not.toBeInTheDocument());
   });
 });
+
+describe('Editar data da foto', () => {
+  it('trocar a data envia takenAt ao meio-dia de Brasília', async () => {
+    const photo = {
+      id: 'ph-8',
+      itemId: null,
+      itemName: null,
+      zoneId: null,
+      caption: 'Galpão',
+      origin: 'site' as const,
+      takenAt: '2026-12-18T15:00:00.000Z',
+      thumbUrl: '/t.webp',
+      mediumUrl: '/m.webp',
+      originalUrl: '/o.jpg',
+    };
+    const patches: Record<string, unknown>[] = [];
+    server.use(
+      http.get('/api/projects/:id/photos', () => HttpResponse.json({ photos: [photo], nextBefore: null })),
+      http.patch('/api/photos/:id', async ({ request }) => {
+        patches.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ photo });
+      }),
+    );
+    const user = userEvent.setup();
+    renderProjectTab(leaderUser, 'fotos');
+
+    await user.click(await screen.findByRole('button', { name: 'Abrir foto: Galpão' }));
+    const date = screen.getByLabelText('Data da foto');
+    expect(date).toHaveValue('2026-12-18');
+    await user.clear(date);
+    await user.type(date, '2026-11-03');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() =>
+      expect(patches).toEqual([{ caption: 'Galpão', origin: 'site', takenAt: '2026-11-03T12:00:00-03:00' }]),
+    );
+  });
+});

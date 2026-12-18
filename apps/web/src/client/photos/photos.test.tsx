@@ -81,10 +81,13 @@ describe('galeria de fotos', () => {
 
   it('miniatura mostra data, origem e tag · item; sem data mostra "sem data"', async () => {
     renderClient('/p/0427/fotos');
-    listPhotos([photo(1), photo(2, { takenAt: null, origin: 'factory' })]);
+    listPhotos([photo(1), photo(2, { takenAt: null, origin: 'factory', caption: null })]);
     await screen.findByAltText('Legenda 1');
     const grid = screen.getByRole('list', { name: 'Fotos' });
     expect(within(grid).getByText('12/12/2026')).toBeInTheDocument();
+    // A legenda vem ao lado da data; sem legenda, nada aparece no lugar.
+    expect(within(grid).getByText('Legenda 1').previousElementSibling).toHaveTextContent('12/12/2026');
+    expect(within(grid).queryByText('Legenda 2')).not.toBeInTheDocument();
     expect(within(grid).getByText('sem data')).toBeInTheDocument();
     expect(within(grid).getByText('Fábrica')).toBeInTheDocument();
     expect(within(grid).getByText('Obra')).toBeInTheDocument();

@@ -120,9 +120,9 @@ const ORIZON_GROUPS: OrizonGroup[] = [
   { zone: 'Z5', prefix: 'SM', nums: N3, name: 'Separador magnético', status: 'C C C C C C C C C' },
   { zone: 'Z5', prefix: 'ES', nums: N3, name: 'Estrutura separador magnético', status: 'A N N N X X X X X' },
   { zone: 'Z5', prefix: 'SA', nums: [], name: 'Separador de alumínio', status: 'C C C C C C C C C', model: false },
-  { zone: 'Z6', prefix: 'TF', nums: N3, name: 'Tubulação sucção filme', status: 'C C C N X X X X X' },
-  { zone: 'Z6', prefix: 'VF', nums: N4, name: 'Ventilador sucção plástico filme', status: 'C C C C C X C C C', model: false },
-  { zone: 'Z6', prefix: 'VS', nums: N3, name: 'Ventilador de sucção', status: 'C C C C C X C C C' },
+  { zone: 'Z6', prefix: 'TF', nums: N3, name: 'Tubulação suspensão pneumática filme', status: 'C C C N X X X X X' },
+  { zone: 'Z6', prefix: 'VF', nums: N4, name: 'Ventilador suspensão pneumática plástico filme', status: 'C C C C C X C C C', model: false },
+  { zone: 'Z6', prefix: 'VS', nums: N3, name: 'Ventilador de suspensão pneumática', status: 'C C C C C X C C C' },
   { zone: 'Z6', prefix: 'VI', nums: N3, name: 'Ventilador de insuflamento', status: 'C C C C C X C C C', model: false },
   { zone: 'Z6', prefix: 'VD', nums: N3, name: 'Válvula de descarga', status: 'C C C C C X C C C', model: false },
   { zone: 'Z6', prefix: 'VP', nums: [], name: 'Válvula descarga pratos distribuidores', status: 'C C C C N X C C C', model: false },
@@ -134,9 +134,9 @@ const ORIZON_GROUPS: OrizonGroup[] = [
   { zone: 'Z7', prefix: 'TG', nums: [], name: 'Transportes coletores gerais', status: 'C N N N N N N N N' },
   { zone: 'Z7', prefix: 'TX', nums: [], name: 'Transferências', status: 'A N N N X X N X X', model: false },
   { zone: 'Z7', prefix: 'CV', nums: [], name: 'Cavaletes esteira', status: 'A N N N X X N X X', model: false },
-  { zone: 'Z8', prefix: 'GA', nums: N4, name: 'Gaiola', status: 'C N N X X X X X X' },
-  { zone: 'Z8', prefix: 'PN', nums: [], name: 'Painel elétrico', status: 'A X X X X X N N X', model: false },
-  { zone: 'Z8', prefix: 'IE', nums: [], name: 'Instalação elétrica', status: 'A X X X X X N N X', model: false },
+  { zone: 'Z8', prefix: 'GA', nums: N4, name: 'Gaiola de armazenamento', status: 'C N N X X X X X X' },
+  { zone: 'Z9', prefix: 'PN', nums: [], name: 'Painel elétrico', status: 'A X X X X X N N X', model: false },
+  { zone: 'Z9', prefix: 'IE', nums: [], name: 'Instalação elétrica', status: 'A X X X X X N N X', model: false },
 ];
 
 /** Datas previstas de cada etapa (cronograma físico), iguais para todas as peças. */
@@ -217,7 +217,8 @@ export const DEMO_PROJECT: DemoProjectData = {
     { code: 'Z5', name: 'Separação de metais', position: 4 },
     { code: 'Z6', name: 'Aspiração de filmes', position: 5 },
     { code: 'Z7', name: 'Transportes e rejeito', position: 6 },
-    { code: 'Z8', name: 'Estruturas e elétrica', position: 7 },
+    { code: 'Z8', name: 'Armazenamento', position: 7 },
+    { code: 'Z9', name: 'Elétrica', position: 8 },
   ],
   items: ORIZON_PIECES.map((p) => p.item),
   milestones: [

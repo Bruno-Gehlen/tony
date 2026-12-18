@@ -58,3 +58,5 @@
 .reverted { color: var(--muted); }
 .stuck { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--bad); }
 .headActions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+
+.photoDateField { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }

@@ -35,9 +35,9 @@ const SPEC: [zone: string, prefix: string, nums: number[], name: string, status:
   ['Z5', 'SM', [1, 2, 3], 'Separador magnético', 'C C C C C C C C C', 100],
   ['Z5', 'ES', [1, 2, 3], 'Estrutura separador magnético', 'A N N N X X X X X', 13],
   ['Z5', 'SA', [], 'Separador de alumínio', 'C C C C C C C C C', 100],
-  ['Z6', 'TF', [1, 2, 3], 'Tubulação sucção filme', 'C C C N X X X X X', 75],
-  ['Z6', 'VF', [1, 2, 3, 4], 'Ventilador sucção plástico filme', 'C C C C C X C C C', 100],
-  ['Z6', 'VS', [1, 2, 3], 'Ventilador de sucção', 'C C C C C X C C C', 100],
+  ['Z6', 'TF', [1, 2, 3], 'Tubulação suspensão pneumática filme', 'C C C N X X X X X', 75],
+  ['Z6', 'VF', [1, 2, 3, 4], 'Ventilador suspensão pneumática plástico filme', 'C C C C C X C C C', 100],
+  ['Z6', 'VS', [1, 2, 3], 'Ventilador de suspensão pneumática', 'C C C C C X C C C', 100],
   ['Z6', 'VI', [1, 2, 3], 'Ventilador de insuflamento', 'C C C C C X C C C', 100],
   ['Z6', 'VD', [1, 2, 3], 'Válvula de descarga', 'C C C C C X C C C', 100],
   ['Z6', 'VP', [], 'Válvula descarga pratos distribuidores', 'C C C C N X C C C', 88],
@@ -49,9 +49,9 @@ const SPEC: [zone: string, prefix: string, nums: number[], name: string, status:
   ['Z7', 'TG', [], 'Transportes coletores gerais', 'C N N N N N N N N', 11],
   ['Z7', 'TX', [], 'Transferências', 'A N N N X X N X X', 10],
   ['Z7', 'CV', [], 'Cavaletes esteira', 'A N N N X X N X X', 10],
-  ['Z8', 'GA', [1, 2, 3, 4], 'Gaiola', 'C N N X X X X X X', 33],
-  ['Z8', 'PN', [], 'Painel elétrico', 'A X X X X X N N X', 17],
-  ['Z8', 'IE', [], 'Instalação elétrica', 'A X X X X X N N X', 17],
+  ['Z8', 'GA', [1, 2, 3, 4], 'Gaiola de armazenamento', 'C N N X X X X X X', 33],
+  ['Z9', 'PN', [], 'Painel elétrico', 'A X X X X X N N X', 17],
+  ['Z9', 'IE', [], 'Instalação elétrica', 'A X X X X X N N X', 17],
 ];
 
 const steps = (s: string) => s.split(' ') as StepStatus[];
@@ -74,7 +74,8 @@ const ZONES = [
   ['Z5', 'Separação de metais'],
   ['Z6', 'Aspiração de filmes'],
   ['Z7', 'Transportes e rejeito'],
-  ['Z8', 'Estruturas e elétrica'],
+  ['Z8', 'Armazenamento'],
+  ['Z9', 'Elétrica'],
 ];
 
 const PLANNED = [
@@ -146,17 +147,17 @@ describe('DEMO_PROJECT (UTM Orizon)', () => {
     expect(P.pendings).toEqual([]);
   });
 
-  it('8 setores, na ordem do processo', () => {
+  it('9 setores, na ordem do processo', () => {
     expect(P.zones.map((z) => [z.code, z.name])).toEqual(ZONES);
-    expect(P.zones.map((z) => z.position)).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
+    expect(P.zones.map((z) => z.position)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8]);
   });
 
-  it('83 peças com as tags, nomes e setores da tabela, na ordem; 6, 12, 3, 22, 7, 19, 8, 6 por setor', () => {
+  it('83 peças com as tags, nomes e setores da tabela, na ordem; 6, 12, 3, 22, 7, 19, 8, 4, 2 por setor', () => {
     expect(P.items).toHaveLength(83);
     expect(P.items.map((i) => i.tag)).toEqual(EXPECTED.map((e) => e.tag));
     expect(P.items.map((i) => i.name)).toEqual(EXPECTED.map((e) => e.name));
     expect(P.items.map((i) => i.zone)).toEqual(EXPECTED.map((e) => e.zone));
-    expect(ZONES.map(([code]) => P.items.filter((i) => i.zone === code).length)).toEqual([6, 12, 3, 22, 7, 19, 8, 6]);
+    expect(ZONES.map(([code]) => P.items.filter((i) => i.zone === code).length)).toEqual([6, 12, 3, 22, 7, 19, 8, 4, 2]);
     expect(new Set(P.items.map((i) => i.tag)).size).toBe(83);
   });
 

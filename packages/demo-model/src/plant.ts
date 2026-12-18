@@ -316,11 +316,11 @@ function estruturaOverband(z: number): Geo {
 
 // ---------------------------------------------------------------- Z6 · aspiração de filmes
 
-/** Ventilador de sucção ao lado do overband da linha (puxa o ar do classificador). */
+/** Ventilador de suspensão pneumática ao lado do overband da linha (puxa o ar do classificador). */
 const fanAt = (z: number): Vec3 => v(72.0, 8.4, z - 2.4);
 
 /**
- * Tubulação de sucção de filme da linha: o duto cinza, do classificador ao ventilador, e o branco, do vão de
+ * Tubulação de suspensão pneumática de filme da linha: o duto cinza, do classificador ao ventilador, e o branco, do vão de
  * descarte do mezanino até o topo da torre de decantação.
  */
 function dutosAspiracao(z: number, i: number): Geo {
@@ -333,7 +333,7 @@ function dutosAspiracao(z: number, i: number): Geo {
   );
 }
 
-/** Ventilador de sucção da linha, com o suporte sobre o piso superior. */
+/** Ventilador de suspensão pneumática da linha, com o suporte sobre o piso superior. */
 function ventilador(z: number): Geo {
   const fan = fanAt(z);
   return merge(
@@ -416,9 +416,9 @@ function cacambas(): Geo {
   return tint(C.verdeCacamba, container(53.2), container(56.2));
 }
 
-// ---------------------------------------------------------------- Z8 · estruturas
+// ---------------------------------------------------------------- Z8 · armazenamento
 
-/** Gaiola amarela da prensa em `x`: quadro de tubos e a tela das quatro laterais. */
+/** Gaiola de armazenamento (amarela) ao lado da prensa em `x`: quadro de tubos e a tela das quatro laterais. */
 function gaiola(x: number): Geo {
   const z = BALER_Z;
   const gx0 = x + 0.8, gx1 = x + 2.4, gz0 = z + 0.3, gz1 = z + 2.3;
@@ -597,12 +597,12 @@ export const DEMO_PLANT: readonly DemoNode[] = [
   ...perLine('GL', 'Guarda-corpo mezanino leve', 'Z4', C.amarelo, guardaCorpoLeves),
   ...perLine('SM', 'Separador magnético', 'Z5', C.azul, overband),
   ...perLine('ES', 'Estrutura separador magnético', 'Z5', C.aco, estruturaOverband),
-  ...perLine('TF', 'Tubulação sucção filme', 'Z6', C.aco, dutosAspiracao),
-  ...perLine('VS', 'Ventilador de sucção', 'Z6', C.azul, ventilador),
+  ...perLine('TF', 'Tubulação suspensão pneumática filme', 'Z6', C.aco, dutosAspiracao),
+  ...perLine('VS', 'Ventilador de suspensão pneumática', 'Z6', C.azul, ventilador),
   node('SC-01', 'Separador ciclone', 'Z6', C.azul, ciclones()),
   node('TR-01', 'TC saída rejeito', 'Z7', C.lona, esteirasRejeito()),
   node('TG-01', 'Transportes coletores gerais', 'Z7', C.lona, coletoras()),
-  ...BALERS.map((x, k) => node(`GA-0${k + 1}`, `Gaiola ${k + 1}`, 'Z8', C.amarelo, gaiola(x))),
+  ...BALERS.map((x, k) => node(`GA-0${k + 1}`, `Gaiola de armazenamento ${k + 1}`, 'Z8', C.amarelo, gaiola(x))),
   ctx('GALPAO', 'Galpão', 'Z8', C.concreto, galpao(), true),
   ctx('MURO', 'Muro de empurre', 'Z1', C.concreto, muroEmpurre()),
   ctx('BAIAS', 'Baias sob a plataforma primária', 'Z2', C.concreto, baiasPrimaria()),

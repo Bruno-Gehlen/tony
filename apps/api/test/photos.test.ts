@@ -242,6 +242,10 @@ describe('fotos', () => {
     expect(res.json().photo).toMatchObject({ id, caption: 'Silo 1 montado', origin: 'factory', itemId: itemId() });
     const cleared = await req(w.leader, 'PATCH', `/api/photos/${id}`, { caption: '' });
     expect(cleared.json().photo).toMatchObject({ caption: null, origin: 'factory' });
+    const dated = await req(w.leader, 'PATCH', `/api/photos/${id}`, { takenAt: '2026-11-03T12:00:00-03:00' });
+    expect(dated.statusCode, dated.body).toBe(200);
+    expect(dated.json().photo).toMatchObject({ takenAt: '2026-11-03T15:00:00.000Z', caption: null, origin: 'factory' });
+    expect((await req(w.leader, 'PATCH', `/api/photos/${id}`, { takenAt: '03/11/2026' })).statusCode).toBe(400);
     expect(await photoEvents('added')).toHaveLength(1);
     expect((await req(w.leader, 'PATCH', `/api/photos/${id}`, {})).statusCode).toBe(400);
     expect((await req(w.clientUserA, 'PATCH', `/api/photos/${id}`, { caption: 'x' })).statusCode).toBe(403);
