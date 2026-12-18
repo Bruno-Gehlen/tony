@@ -67,14 +67,13 @@ describe('painel: casca, lista e página do projeto', () => {
   beforeEach(() => mockMatchMedia(false));
   afterEach(() => mockMatchMedia(false));
 
-  it('líder vê só Projetos no menu e as abas Itens, Marcos, Pendências, Fotos, Documentos', async () => {
+  it('líder vê só Projetos no menu e as abas Itens, Marcos, Fotos, Documentos', async () => {
     projectHandlers();
     renderWithProviders(<App />, { route: '/admin/projetos/proj-0427/itens', user: leaderUser });
     const tabs = await screen.findByRole('navigation', { name: 'Abas do projeto' });
     expect(within(tabs).getAllByRole('link').map((a) => a.textContent)).toEqual([
       'Itens e progresso',
       'Marcos',
-      'Pendências do cliente',
       'Fotos',
       'Documentos',
     ]);
@@ -83,9 +82,10 @@ describe('painel: casca, lista e página do projeto', () => {
     expect(screen.getByText('Líder de montagem')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sair' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Editar dados' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Excluir projeto' })).not.toBeInTheDocument();
   });
 
-  it('admin vê as 7 abas na ordem de PROJECT_TABS, sem Modelo 3D e sem os menus de modelos', async () => {
+  it('admin vê as 6 abas na ordem de PROJECT_TABS, sem Modelo 3D e sem os menus de modelos', async () => {
     projectHandlers();
     renderWithProviders(<App />, { route: '/admin/projetos/proj-0427/itens', user: adminUser });
     const tabs = await screen.findByRole('navigation', { name: 'Abas do projeto' });
@@ -94,7 +94,6 @@ describe('painel: casca, lista e página do projeto', () => {
       'itens',
       'planejamento',
       'marcos',
-      'pendencias',
       'fotos',
       'documentos',
       'acesso',
@@ -241,6 +240,33 @@ describe('painel: casca, lista e página do projeto', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(sent).toMatchObject({ name: 'Novo nome', showDemoModel: false });
+  });
+
+  it('admin exclui o projeto só depois de digitar o código e volta para a lista', async () => {
+    let deleted = false;
+    server.use(
+      http.get('/api/projects', () => HttpResponse.json({ projects: deleted ? [] : [project] })),
+      http.get('/api/projects/proj-0427', () => HttpResponse.json(detail)),
+      http.delete('/api/projects/proj-0427', () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<App />, { route: '/admin/projetos/proj-0427/itens', user: adminUser });
+    await user.click(await screen.findByRole('button', { name: 'Excluir projeto' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Excluir projeto' });
+    const confirm = within(dialog).getByRole('button', { name: 'Excluir projeto' });
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText(/digite o código do projeto/), '04');
+    expect(confirm).toBeDisabled();
+    await user.type(within(dialog).getByLabelText(/digite o código do projeto/), '27');
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/admin/projetos'));
+    expect(screen.getByTestId('location').textContent).toBe('/admin/projetos');
+    expect(deleted).toBe(true);
+    expect(await screen.findByText('Projeto 0427 excluído.')).toBeInTheDocument();
   });
 
   it('editar dados envia o responsável técnico; criar projeto não mostra os campos', async () => {

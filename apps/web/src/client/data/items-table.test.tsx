@@ -7,7 +7,6 @@ import { renderClient } from '../../../test/client';
 import { http, HttpResponse, server } from '../../../test/msw';
 import { hasWebGL2 } from '../../lib/webgl';
 import { ItemsTable } from './ItemsTable';
-import { Pendings } from './Pendings';
 
 vi.mock('../../lib/webgl', () => ({ hasWebGL2: vi.fn(() => false) }));
 // As fixtures são da usina antiga (CT-01): o modelo 3D ganha peças com essas tags.
@@ -228,42 +227,5 @@ describe('Tabela de itens no Acompanhamento', () => {
     expect(router.state.location.search).toContain('item=XX-99');
     expect(router.state.location.search).toContain('modo=dados');
     expect(screen.getByRole('button', { name: 'Dados' })).toHaveAttribute('aria-pressed', 'true');
-  });
-});
-
-describe('Pendências', () => {
-  it('pendência vencida mostra ▲ "Vencida" e vem antes das concluídas', () => {
-    const base = overviewFixture.pendings[0]!;
-    render(
-      <Pendings
-        pendings={[
-          { ...base, id: 'p-done', title: 'Acesso viário para carretas', dueDate: '2026-11-28', status: 'done', dueSoon: false, overdue: false },
-          { ...base, id: 'p-open', title: 'Licença de operação', owner: 'Órgão ambiental', dueDate: '2027-02-15', dueSoon: false, overdue: false },
-          { ...base, id: 'p-soon', title: 'Ligação de energia', dueDate: '2026-12-20', dueSoon: true, overdue: false },
-          { ...base, id: 'p-late', title: 'Projeto de drenagem aprovado', dueDate: '2026-12-01', dueSoon: false, overdue: true },
-        ]}
-      />,
-    );
-    const rows = screen.getAllByRole('listitem');
-    expect(rows.map((r) => within(r).getByRole('heading').textContent)).toEqual([
-      'Projeto de drenagem aprovado',
-      'Ligação de energia',
-      'Licença de operação',
-      'Acesso viário para carretas',
-    ]);
-    expect(rows[0]).toHaveTextContent('▲');
-    expect(rows[0]).toHaveTextContent('Vencida');
-    expect(rows[0]).toHaveTextContent('01/12/2026');
-    expect(rows[1]).toHaveTextContent('!');
-    expect(rows[1]).toHaveTextContent('Vence em breve');
-    expect(rows[2]).toHaveTextContent('Aberta');
-    expect(rows[2]).toHaveTextContent('Responsável: Órgão ambiental');
-    expect(rows[3]).toHaveTextContent('✓');
-    expect(rows[3]).toHaveTextContent('Concluída');
-  });
-
-  it('sem pendências mostra o texto do estado vazio', () => {
-    render(<Pendings pendings={[]} />);
-    expect(screen.getByText('Nenhuma pendência do cliente.')).toBeInTheDocument();
   });
 });

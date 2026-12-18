@@ -16,7 +16,6 @@ import { FeedDialog } from './FeedDialog';
 import { FeedList } from './FeedList';
 import { ItemsTable } from './ItemsTable';
 import { Kpis } from './Kpis';
-import { Pendings } from './Pendings';
 import styles from '../client.module.css';
 
 interface Props {
@@ -102,12 +101,7 @@ export function DataView({ hologramAvailable, tracking }: Props) {
           onZoneFilterChange={setTableZone}
         />
       </section>
-      <div className={styles.gridThree}>
-        <section className={styles.card} aria-labelledby="pendings-title">
-          <h2 id="pendings-title" className={styles.cardTitle}>Pendências do cliente</h2>
-          <p className={styles.cardSub}>o que depende da prefeitura ou da concessionária para não atrasar a obra</p>
-          <Pendings pendings={data.pendings} />
-        </section>
+      <div className={styles.feedRow}>
         <section className={styles.card} aria-labelledby="feed-title">
           <div className={styles.cardHeadRow}>
             <div>

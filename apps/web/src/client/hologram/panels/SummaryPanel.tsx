@@ -1,5 +1,5 @@
 import { formatBR, type OverviewResponse } from '@tony/shared';
-import { fmtDaysLeft, fmtDeviation, fmtPct } from '../../../lib/format';
+import { fmtPct } from '../../../lib/format';
 import type { PaintMode } from '../../tracking/use-tracking-url';
 import { sortedZones, zoneColor } from '../zone-colors';
 import styles from '../hud.module.css';
@@ -45,13 +45,7 @@ function Ring({ percent }: { percent: number | null }) {
 export function SummaryPanel({ overview, paint, selectedZone, onSelectZone, className }: Props) {
   const { project, kpis } = overview;
   const { delivery } = kpis;
-  const deliveryText = [
-    `Entrega ${delivery.forecast ? formatBR(delivery.forecast) : '—'}`,
-    fmtDaysLeft(delivery.daysLeft),
-    delivery.deviationDays === null ? null : `${fmtDeviation(delivery.deviationDays)} vs. contrato`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+  const deliveryText = `Entrega ${delivery.forecast ? formatBR(delivery.forecast) : '—'}`;
   return (
     <section aria-label="Resumo do projeto" className={[styles.hud, styles.tl, className].filter(Boolean).join(' ')}>
       <div className={styles.label}>{`${project.city}/${project.state} · Projeto ${project.code}`}</div>

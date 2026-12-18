@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { eq } from 'drizzle-orm';
-import { users } from '../src/db/schema.js';
+import { documents, items, photos, projects, users, zones } from '../src/db/schema.js';
 import { seedWorld, type World } from './factories.js';
 import { loginAs, createTestContext, type TestContext } from './helpers.js';
 
@@ -17,7 +17,7 @@ afterEach(async () => {
 
 const req = async (
   who: { email: string },
-  method: 'GET' | 'PATCH' | 'PUT' | 'POST',
+  method: 'GET' | 'PATCH' | 'PUT' | 'POST' | 'DELETE',
   url: string,
   payload?: unknown,
 ) => t.app.inject({ method, url, headers: await loginAs(t.app, who), payload: payload as object });
@@ -124,6 +124,38 @@ describe('cadastros', () => {
     const res = await req(w.admin, 'PATCH', `/api/projects/${w.projectA.id}`, { name: 'Renomeado', status: 'testing' });
     expect(res.statusCode).toBe(200);
     expect(res.json().project).toMatchObject({ name: 'Renomeado', status: 'testing' });
+  });
+
+  it('excluir projeto: só admin; apaga zonas, itens, fotos, documentos e os arquivos', async () => {
+    const pid = w.projectA.id;
+    await t.db.insert(photos).values({
+      projectId: pid,
+      itemId: Object.values(w.projectA.itemIds)[0]!,
+      status: 'ready',
+      originalKey: `projects/${pid}/photos/x/original`,
+      thumbKey: `projects/${pid}/photos/x/thumb`,
+      contentType: 'image/jpeg',
+      sizeBytes: 10,
+      uploadedBy: w.leader.id,
+    });
+    const [doc] = await t.db.select().from(documents).where(eq(documents.projectId, pid));
+    for (const k of [`projects/${pid}/photos/x/original`, `projects/${pid}/photos/x/thumb`, doc!.storageKey]) {
+      await t.storage.put(k, Buffer.from('x'), 'application/octet-stream');
+    }
+    expect((await req(w.leader, 'DELETE', `/api/projects/${pid}`)).statusCode).toBe(403);
+    expect((await req(w.clientUserA, 'DELETE', `/api/projects/${pid}`)).statusCode).toBe(403);
+
+    const res = await req(w.admin, 'DELETE', `/api/projects/${pid}`);
+    expect(res.statusCode).toBe(204);
+    expect(await t.db.select().from(projects).where(eq(projects.id, pid))).toHaveLength(0);
+    expect(await t.db.select().from(zones).where(eq(zones.projectId, pid))).toHaveLength(0);
+    expect(await t.db.select().from(items).where(eq(items.projectId, pid))).toHaveLength(0);
+    expect(await t.db.select().from(photos).where(eq(photos.projectId, pid))).toHaveLength(0);
+    expect(await t.storage.head(`projects/${pid}/photos/x/original`)).toBeNull();
+    expect(await t.storage.head(doc!.storageKey)).toBeNull();
+    // o outro projeto continua
+    expect((await req(w.admin, 'GET', `/api/projects/${w.projectB.id}`)).statusCode).toBe(200);
+    expect((await req(w.admin, 'DELETE', `/api/projects/${pid}`)).statusCode).toBe(404);
   });
 
   it('PATCH projeto grava e limpa o responsável técnico', async () => {

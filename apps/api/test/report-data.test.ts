@@ -223,43 +223,6 @@ describe('dados do relatório', () => {
     expect(nov.milestones.map((m) => m.name)[0]).toBe('Contrato assinado');
   });
 
-  it('pendências do período', async () => {
-    const [resolvida] = await t.db
-      .insert(clientPendings)
-      .values({
-        projectId: demo.projectId, title: 'Resolvida em novembro', owner: 'Prefeitura', dueDate: '2026-11-15',
-        status: 'done', resolvedAt: new Date('2026-11-10T15:00:00Z'), createdAt: new Date('2026-10-01T12:00:00Z'),
-      })
-      .returning();
-    await t.db.insert(clientPendings).values([
-      {
-        // resolvida em 01/12 às 01:00 de Brasília: em novembro ainda estava aberta
-        projectId: demo.projectId, title: 'Resolvida em dezembro', owner: 'Prefeitura', dueDate: '2026-11-20',
-        status: 'done', resolvedAt: new Date('2026-12-01T04:00:00Z'), createdAt: new Date('2026-10-01T12:00:00Z'),
-      },
-      {
-        projectId: demo.projectId, title: 'Criada em dezembro', owner: 'Prefeitura', dueDate: '2026-12-30',
-        status: 'open', createdAt: new Date('2026-12-02T12:00:00Z'),
-      },
-    ]);
-    const nov = await report('2026-11');
-    const dec = await report('2026-12');
-    const state = (d: typeof nov, title: string) => d.pendings.find((p) => p.title.startsWith(title))?.state;
-    expect(state(nov, 'Ligação de energia')).toBe('open');
-    expect(state(nov, resolvida!.title)).toBe('resolved_in_period');
-    expect(state(dec, resolvida!.title)).toBeUndefined();
-    expect(state(nov, 'Resolvida em dezembro')).toBe('open');
-    expect(state(dec, 'Resolvida em dezembro')).toBe('resolved_in_period');
-    expect(state(nov, 'Criada em dezembro')).toBeUndefined();
-    expect(state(dec, 'Criada em dezembro')).toBe('open');
-    // concluída sem data de resolução (anterior à mudança): fora de qualquer período
-    expect(state(nov, 'Acesso viário')).toBeUndefined();
-    expect(state(dec, 'Acesso viário')).toBeUndefined();
-    const all = await report('inicio');
-    expect(state(all, resolvida!.title)).toBe('resolved_in_period');
-    expect(state(all, 'Acesso viário')).toBeUndefined();
-  });
-
   it('feed só do período, em ordem de data, nunca nota interna', async () => {
     const headers = async () => loginAs(t.app, w.leader);
     const note = async (at: string, tag: string, text: string, visibility: 'client' | 'internal') => {
